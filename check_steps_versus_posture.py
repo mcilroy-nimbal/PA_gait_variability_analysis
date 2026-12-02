@@ -9,8 +9,10 @@ def plot_data(output_fname):
 
     final_df = pd.read_csv("W:\\Annotated posture\\testing_unbouted_posture\\"+output_fname)
     final_df = final_df[final_df['bouted'] != 'all']
+    #vars - step_count, duration, percent_steps, percent_time
 
-    xvar = "step_count"
+    xvar = "percent_time"
+
 
     g = sns.catplot(data=final_df, x=xvar, y='posture_group', hue="bouted", kind="boxen")
     #g = sns.catplot(data=final_df, x=xvar, y="posture_group", hue="bouted",kind="violin", bw_adjust=.5, cut=0, split=True,)
@@ -19,10 +21,19 @@ def plot_data(output_fname):
     g.set_titles("Bouted = {col_name}")
     for ax in g.axes.flat:
         ax.tick_params(axis='x', rotation=45)
-        ax.set_xlim(0, 10000)
+        #ax.set_xlim(0, 10000)
     plt.tight_layout()
     plt.show()
 
+    g = sns.catplot(data=final_df, x=xvar, y='posture_group', hue="bouted")
+    # g = sns.catplot(data=final_df, x=xvar, y="posture_group", hue="bouted",kind="violin", bw_adjust=.5, cut=0, split=True,)
+    g.set_axis_labels(xvar, "Posture")
+    g.set_titles("Bouted = {col_name}")
+    for ax in g.axes.flat:
+        ax.tick_params(axis='x', rotation=45)
+        #ax.set_xlim(0, 10000)
+    plt.tight_layout()
+    plt.show()
 
     list = ['bouted','unbouted']
     #loop through the postures
@@ -34,7 +45,7 @@ def plot_data(output_fname):
         g.set_titles(f"Group - {i}")
         for ax in g.axes.flat:
             ax.tick_params(axis='x', rotation=45)
-            ax.set_xlim(0, 10000)
+            #ax.set_xlim(0, 10000)
         plt.tight_layout()
         plt.show()
     return
@@ -55,7 +66,9 @@ def process_data(output_fname):
     # out put target folder - bouts for the combined and site for the individul sensor locations
     bouts_output_path = root + '\\Annotated posture\\' + study + '\\' + sub_set + '\\analytics\\posture\\bouts\\'
     sites_output_path = root + '\\Annotated posture\\' + study + '\\' + sub_set + '\\analytics\\posture\\sites\\'
-    output_path = Path(root + '\\Annotated posture\\testing_unbouted_posture\\processed_0716.csv')
+
+    #output_path = Path(root + '\\Annotated posture\\testing_unbouted_posture\\processed_0716.csv')
+    output_path_summary = Path(str(root) + '\\Annotated posture\\testing_unbouted_posture\\' + output_fname)
 
     # if doing 1 subject
     #subject_id = 'SBH0279'
@@ -94,7 +107,7 @@ def process_data(output_fname):
             bouts["end_timestamp"] = pd.to_datetime(bouts["end_timestamp"])
             steps["step_time"] = pd.to_datetime(steps["step_time"])
 
-            mapping = {"stand":"stand", "transition":"stand", "sit":"sit", "sitstand":"sitstand", "reclined":"reclined",
+            mapping = {"stand":"stand", "other":"other", "transition":"stand", "sit":"sit", "sitstand":"sitstand", "reclined":"reclined",
                 "supine":"lying", "leftside":"lying", "rightside":"lying", "prone":"lying"}
             bouts["posture_group"] = bouts["posture"].map(mapping)
 
@@ -122,12 +135,10 @@ def process_data(output_fname):
     # Combine all dataframes into one
     final_df = pd.concat(df_list, ignore_index=True)
 
-    output_path = Path(root + '\\Annotated posture\\testing_unbouted_posture\\' + output_fname)
-    final_df.to_csv(output_path, index=False)
+    final_df.to_csv(output_path_summary, index=False)
     #final_df.drop(columns=['subj'], inplace=True)
     #summary = final_df.groupby(['bouted', 'posture_group']).agg(['mean', 'median', 'std', 'count'])
     #print(summary)
 
-
-process_data ('processed_0717')
-#plot_data ('processed_0717')
+process_data ('processed_0719')
+#plot_data ('processed_0719')
