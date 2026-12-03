@@ -29,10 +29,7 @@ import glob
 import os
 import seaborn as sns
 import matplotlib.pyplot as plt
-from Functions import (wake_sleep, steps_by_day, step_density_sec, clustering,
-                       read_demo_ondri_data, read_demo_data, stride_time_interval,
-                       create_bin_files, create_density_files, select_subjects,
-                       all_bouts_histogram, create_table, alpha_gini_bouts, get_demo_by_group)
+from steps_final_functions import (read_demo_ondri_data, create_table, build_table)
 from Gait_bout_basic_anal_graphs import (calc_basic_stride_bouts_stats, bouts_SML)
 import numpy as np
 import seaborn as sns
@@ -40,6 +37,7 @@ import datetime
 import openpyxl
 import warnings
 warnings.filterwarnings("ignore")
+
 #------------------------------------------------------------------------------------'
 #                 SET-UP
 #------------------------------------------------------------------------------------
@@ -54,6 +52,19 @@ paper_path = '\\Papers_NEW_April9\\In_progress\\Karen_Step_Accumulation_1\\'
 #location of demographic file
 demo_path = '\\Papers_NEW_April9\\Shared_Common_data\\OND09\\'
 
+#location of Nimbal wear output data
+if study == 'OND09':
+    path1 = root + '\\nimbalwear\\OND09\\analytics\\'
+elif study == 'SA-PRO1':
+    path1 = root + '\\nimbalwear\\SA-PR01-022\\data\\'
+else:
+    breakpoint()
+nw_path = path1 + 'nonwear\\daily_cropped\\'
+bout_path = path1 + 'gait\\bouts\\'
+step_path = path1 + 'gait\\steps\\'
+daily_path = path1 + 'gait\\daily\\'
+sleep_path = path1 + 'sleep\\sptw\\'
+
 #Gait bout bins Unboyted, up to 5, 5-10, 10-30, 30-60, 60-180, 160-600, >600)
 bin_width_time = [5, 10, 30, 60, 180, 600]
 
@@ -64,34 +75,122 @@ max_days = 7
 #------------------------------------------------------------------------------------
 #                SELECT SUBJECTS
 #------------------------------------------------------------------------------------
-master_subj_list = select_subjects(nimbal_drive, study)
-print('\nTotal # subjects: \t' + str(len(master_subj_list)) + '\n')
-print('First 5 subject in list...' + str(master_subj_list[:5])+'\n')
 
 #Read in the Demographic file and check total number
 path = nimbal_drive + demo_path
-demodata = read_demo_ondri_data(path)
-subject_cohort = demodata[['SUBJECT','COHORT','AGE']]
-counts = subject_cohort.groupby("COHORT").size().reset_index(name="n")
-print('\nTotal # subjects in starting list: \t' + str(len(subject_cohort)) + '\n')
+subject_data = read_demo_ondri_data(path)
+#subject_cohort = demodata[['SUBJECT','COHORT','AGE']]
+counts = subject_data.groupby("COHORT").size().reset_index(name="n")
+print('\nTotal # subjects in starting list: \t' + str(len(subject_data)) + '\n')
 
-#seelct on thos in cohorts of interest, and over 49 years
+#select only those in cohorts of interest, and over 49 years
 group_name = ['Community Dwelling', 'PD', 'AD/MCI', 'CVD']
-over40 = subject_cohort[subject_cohort["AGE"] > 49]
-selected = over40[subject_cohort["COHORT"].isin(group_name)]
+over40 = subject_data[subject_data["AGE"] > 49]
+selected = over40[subject_data["COHORT"].isin(group_name)]
+
 #special rule - subject OND09_SBH0202 is in wheel chair - so remove for this analysis
 #TODO: check removal a specific subejct by id number
 selected = selected[selected['SUBJECT'] != 'OND09_SBH0202']
-
 print('\nTotal # subjects in all target groups list: \t' + str(len(selected)) + '\n')
+counts = selected.groupby("COHORT").size().reset_index(name="n")
+print(counts)
+
+
+########################################################
+# loop through each eligible subject heck for Min days and min hour and ankle sensor
+subjs_to_drop = []
+for i, subject in enumerate(selected['SUBJECT']):
+     #first find the Ankle, Wrist and other nonwear
+     temp = nw_path + subject + '*_NONWEAR_DAILY.csv'
+     match = glob.glob(temp)
+     ankle_list = [file for file in match if 'Ankle' in file]
+     wrist_list = [file for file in match if 'Wrist' in file]
+     # chest_list = [file for file in match if 'Chest' in file]
+
+     #check number of ankle files
+     if len(ankle_list) < 1:
+         print ('File: ' + subject + ' no ankle nonwear file' +'\n')
+         subjs_to_drop.append(i)
+
+     #found a file and now check to see if enough days and wear time
+     else:
+         nw_data = pd.read_csv(ankle_list[0])
+         # minimimum of 20 hours of wear time - drop days tat are less than minium of 72000 secs (20 hours)
+         mw_data = nw_data[nw_data['wear'] >= 72000]
+         if len(nw_data) < 7:
+             print('File: ' + subject + ' less than 7 days ' + '\n')
+             subjs_to_drop.append(i)
+
+#drop subjs that do not meet criteria
+selected = selected.drop(subjs_to_drop)
+print('\nTotal # subjects in after screening for min days/hours: \t' + str(len(selected)) + '\n')
 counts = selected.groupby("COHORT").size().reset_index(name="n")
 print(counts)
 
 #rename column head to match steps files
 selected = selected.rename(columns={"SUBJECT": "subj"})
+table1 = build_table(selected,['AGE'], ['SEX','COHORT', 'MRTL_STATUS','EMPLOY_STATUS', 'LIVING_CIRCUM'], cohort_col='COHORT')
+table1.loc[table1['variable'].duplicated(),'variable'] = ''
+fpath = nimbal_drive + paper_path+"Final_tables_figures\\Table1_demographic.xlsx"
+table1.to_excel(fpath, index=False)
+print ('Table saved to ' + fpath)
+
 
 #----------------------------------------------------------------------------------
-#  Loop trhoguh each subject reading in STEPS, GAIT, NONWEAR, SLEEP files
+#  Loop through each subject reading in STEPS, GAIT, NONWEAR, SLEEP files
 #----------------------------------------------------------------------------------
+for j, subject in enumerate(selected['subj']):
+    visit = '01'
+    print('Subject: ' + subject)
 
+    # Read all data for the subject
+    steps = pd.read_csv(step_path + subject + '_' + visit + '_GAIT_STEPS.csv')
+    print ('Steps file length:' +str(len(steps)))
+    bouts = pd.read_csv(bout_path + subject + '_' + visit + '_GAIT_BOUTS.csv')
+    print('gait bouts file length:' + str(len(bouts)))
+    daily = pd.read_csv(daily_path + subject + '_' + visit + '_GAIT_DAILY.csv')
+    print('Daily gait file length:' + str(len(daily)))
+    sleep = pd.read_csv(sleep_path  + subject + '_' + visit + '_SPTW.csv')
+    print('Sleep file length:' + str(len(sleep)))
+    #TODO: Nw bouts to be added
+    temp = nw_path + subject + '*_NONWEAR_DAILY.csv'
+    match = glob.glob(temp)
+    ankle_nw = [file for file in match if 'Ankle' in file]
+    file = ankle_nw[0]
+    nw_data = pd.read_csv(file)
+    print('Non-wear length:' + str(len(nw_data)))
+
+    # drop duplicate columns from daily before merge with NW
+    daily.drop(['study_code', 'subject_id', 'coll_id', 'date', ], axis=1, inplace=True)
+    # combine nonwear and daily steps by day_num
+    merged_daily = pd.merge(nw_data, daily, on='day_num')
+
+    # remove days that are only partial (nwear <70000?)
+    # minimimum of 20 hours of wear time
+    merged_daily = merged_daily[merged_daily['wear'] > 72000]  # 86400 secs in 24 hours
+    merged_daily['date'] = pd.to_datetime(merged_daily['date'])
+    merged_daily['date'] = merged_daily['date'].dt.date
+    # remove days that are greate than Max days (we ahave already onyl included ths with MIN
+    #TODO: exxlcude days > 7 here?
+
+    #--------------------------------------------------------------
+    # OUTPUT FORMAT - # strides
+    # SUBJ, DAY, DofWeek, Period (All,1010,Wake), Total, Unbouted, Bouted, 0-5, 5-10, 10-30, 30-60, 60-180,180-600, >600]
+    #--------------------------------------------------------------
+
+    #--------------------------------------------------------------
+    # mask by day
+    #--------------------------------------------------------------
+
+    #--------------------------------------------------------------
+    # mask by period
+    #--------------------------------------------------------------
+
+    #Total
+
+    #Total Unbouted
+
+    #Total Bouted
+
+    #Total by bins
 
