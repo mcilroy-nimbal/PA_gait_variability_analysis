@@ -208,12 +208,13 @@ for j, subject in enumerate(selected['subj']):
     #mask out other when appropriate - eg cycling, prone
 
     for i,period in enumerate(period_list):
-
+        print ('Period: ' + period)
         for i, row in merged_daily.iterrows():
-
+            print('Day: ' + str(i))
             wear = row['wear']
             curr_day = row['date']
-            daily_tot_steps = row['total_steps']
+            day_of_week =  curr_day.strftime("%A")
+            daily_total_steps = row['total_steps']
 
             # STEPS *********************
             steps['date'] = pd.to_datetime(steps['step_time']).dt.date
@@ -227,6 +228,20 @@ for j, subject in enumerate(selected['subj']):
             bouts['end_time'] = pd.to_datetime(bouts['end_time'])
             bouts_all = bouts[bouts['date'] == curr_day]
 
+            # SLEEP **********************
+            if len(sleep) > 0:
+                sleep['date'] = pd.to_datetime(bouts['start_time']).dt.date
+                sleep['start_time'] = pd.to_datetime(bouts['start_time'])
+                sleep['end_time'] = pd.to_datetime(bouts['end_time'])
+                sleep = sleep[sleep['overnight']]
+
+                mask = ((sleep['start_time'].dt.date == curr_day) | (sleep['end_time'].dt.date == curr_day))
+                # Latest start_time after noon ON curr_day
+                bed_time = (sleep.loc[(sleep['start_time'].dt.date == curr_day) & (sleep['start_time'].dt.hour >= 12), 'start_time'].max())
+                # Latest end_time before noon ON curr_day
+                wake_time = (sleep.loc[(sleep['end_time'].dt.date == curr_day) & (sleep['end_time'].dt.hour < 12), 'end_time'].max())
+
+
             if period == '24hr':
                 #################################################
                 # 24 hour steps
@@ -235,12 +250,12 @@ for j, subject in enumerate(selected['subj']):
                 total_steps_unbouted = len(temp)
                 steps_df = steps_all
                 bouts_df = bouts_all
+                coll_hours = 24
 
             elif period == '1010':
                 ################################################
                 # 10 AM to 10 PM steps
-                #mask data
-
+                # mask data
                 tenAM = datetime.combine(curr_day, time(10, 0))
                 tenPM = datetime.combine(curr_day, time(22, 0))
 
@@ -249,28 +264,27 @@ for j, subject in enumerate(selected['subj']):
                 temp = steps_df[steps_df['gait_bout_num'] == 0]
                 total_steps_unbouted = len(temp)
                 bouts_df = bouts_all[((bouts_all['start_time'] >= tenAM) & (bouts_all['end_time'] <= tenPM))]
+                coll_hours = 12
 
             elif period == 'wake':
+                ################################################
+                # wake_time to bed_time
+                #mask data
+                steps_df = steps_all[(steps_all['step_time'] > bed_time) & (steps_all['step_time'] <= wake_time)]
+                total_steps = len(steps_df)
+                temp = steps_df[steps_df['gait_bout_num'] == 0]
+                total_steps_unbouted = len(temp)
+                bouts_df = bouts_all[((bouts_all['start_time'] >= bed_time) & (bouts_all['end_time'] <= wake_time))]
+                coll_hours = (bed_time - wake_time).total_seconds() / 3600
 
+            if period == "wake" and len(sleep) <1:
+                row = [subject, period, [NA_list]]
 
-            bin_width_count, bin_width_sum = steps_in_bouts(bouts_df, bin_width_time)
+            else:
+                bin_width_count, bin_width_sum = steps_in_bouts(bouts_df, bin_width_time)
+                #data row
+                #subject, period, curr_day, DofWeek, wear, totals_steps_daily, total_steps_summed, total_unbouted, 0-5, 5-10, 10-30, 30-60, 60-180,180-600, >600]
+                row = [subject, period, coll_hours, curr_day, day_of_week, wear, daily_total_steps, total_steps, total_steps_unbouted, [bin_width_count]]
 
-            #data row
-            #subject, period, curr_day, DofWeek, wear, total_steps, total_unbouted, 0-5, 5-10, 10-30, 30-60, 60-180,180-600, >600]
-            row = [subject, period, day, day_of_week, wear_time, total, unbouted, bin_width_count]
-
-
-                "timestamp": datetime.now(),
-        "symbol": symbol,
-        "price": price
-    }
-
-
-    #Total
-
-    #Total Unbouted
-
-    #Total Bouted
-
-    #Total by bins
-
+            #APPEND row
+#write
