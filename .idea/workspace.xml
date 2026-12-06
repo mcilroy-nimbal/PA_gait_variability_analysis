@@ -6,6 +6,7 @@
   <component name="ChangeListManager">
     <list default="true" id="cd3333bf-1820-42bb-8bde-ef0d11b343a8" name="Changes" comment="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/steps_final_functions.py" beforeDir="false" afterPath="$PROJECT_DIR$/steps_final_functions.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/steps_gait_paper_final.py" beforeDir="false" afterPath="$PROJECT_DIR$/steps_gait_paper_final.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -89,14 +90,6 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1742520861178</updated>
-    </task>
-    <task id="LOCAL-00018" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
-      <option name="closed" value="true" />
-      <created>1745598464219</created>
-      <option name="number" value="00018" />
-      <option name="presentableId" value="LOCAL-00018" />
-      <option name="project" value="LOCAL" />
-      <updated>1745598464219</updated>
     </task>
     <task id="LOCAL-00019" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
       <option name="closed" value="true" />
@@ -482,7 +475,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796339478494</updated>
     </task>
-    <option name="localTasksCounter" value="67" />
+    <task id="LOCAL-00067" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
+      <option name="closed" value="true" />
+      <created>1796439781192</created>
+      <option name="number" value="00067" />
+      <option name="presentableId" value="LOCAL-00067" />
+      <option name="project" value="LOCAL" />
+      <updated>1796439781192</updated>
+    </task>
+    <option name="localTasksCounter" value="68" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -602,6 +603,16 @@
           <url>file://$PROJECT_DIR$/main_calling_code_bouts.py</url>
           <line>69</line>
           <option name="timeStamp" value="631" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/steps_gait_paper_final.py</url>
+          <line>354</line>
+          <option name="timeStamp" value="677" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/steps_gait_paper_final.py</url>
+          <line>349</line>
+          <option name="timeStamp" value="678" />
         </line-breakpoint>
       </breakpoints>
       <default-breakpoints>

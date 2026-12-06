@@ -30,7 +30,7 @@ import os
 import seaborn as sns
 import matplotlib.pyplot as plt
 from datetime import datetime, time
-from steps_final_functions import (read_demo_ondri_data, create_table, build_table, steps_in_bouts)
+from steps_final_functions import (read_demo_ondri_data, create_table, build_table, steps_in_bouts, _2wayanova)
 from Gait_bout_basic_anal_graphs import (calc_basic_stride_bouts_stats, bouts_SML)
 import numpy as np
 import seaborn as sns
@@ -38,6 +38,11 @@ import datetime
 import openpyxl
 import warnings
 warnings.filterwarnings("ignore")
+
+
+#if subejcts have aleady been sleetced then can read in the selected fiel and proceed to processing
+subjects_selected = True
+bouts_file_created = True
 
 #------------------------------------------------------------------------------------'
 #                 SET-UP
@@ -66,6 +71,7 @@ bout_path = path1 + 'gait\\bouts\\'
 step_path = path1 + 'gait\\steps\\'
 daily_path = path1 + 'gait\\daily\\'
 sleep_path = path1 + 'sleep\\sptw\\'
+output_path = "O:\\" + paper_path + 'Final_tables_figures\\'
 
 #Gait bout bins Unboyted, up to 5, 5-10, 10-30, 30-60, 60-180, 160-600, >600)
 bin_width_time = [5, 10, 30, 60, 180, 600]
@@ -74,217 +80,279 @@ bin_width_time = [5, 10, 30, 60, 180, 600]
 min_days = 7
 max_days = 7
 
-#------------------------------------------------------------------------------------
-#                SELECT SUBJECTS
-#------------------------------------------------------------------------------------
-
-#Read in the Demographic file and check total number
-path = nimbal_drive + demo_path
-subject_data = read_demo_ondri_data(path)
-#subject_cohort = demodata[['SUBJECT','COHORT','AGE']]
-counts = subject_data.groupby("COHORT").size().reset_index(name="n")
-print('\nTotal # subjects in starting list: \t' + str(len(subject_data)) + '\n')
-
-#select only those in cohorts of interest, and over 49 years
-group_name = ['Community Dwelling', 'PD', 'AD/MCI', 'CVD']
-over40 = subject_data[subject_data["AGE"] > 49]
-selected = over40[subject_data["COHORT"].isin(group_name)]
-
-#special rule - subject OND09_SBH0202 is in wheel chair - so remove for this analysis
-#TODO: check removal a specific subejct by id number
-selected = selected[selected['SUBJECT'] != 'OND09_SBH0202']
-print('\nTotal # subjects in all target groups list: \t' + str(len(selected)) + '\n')
-counts = selected.groupby("COHORT").size().reset_index(name="n")
-print(counts)
 
 
-########################################################
-# loop through each eligible subject heck for Min days and min hour and ankle sensor
-subjs_to_drop = []
-for i, subject in enumerate(selected['SUBJECT']):
-     #first find the Ankle, Wrist and other nonwear
-     temp = nw_path + subject + '*_NONWEAR_DAILY.csv'
-     match = glob.glob(temp)
-     ankle_list = [file for file in match if 'Ankle' in file]
-     wrist_list = [file for file in match if 'Wrist' in file]
-     # chest_list = [file for file in match if 'Chest' in file]
+if subjects_selected:
+    # Read subject list
+    fpath = nimbal_drive + paper_path + "Final_tables_figures\\Subject_list.csv"
+    selected = pd.read_csv(fpath)
+    print('Subject list read from ' + fpath)
 
-     #check number of ankle files
-     if len(ankle_list) < 1:
-         print ('File: ' + subject + ' no ankle nonwear file' +'\n')
-         subjs_to_drop.append(i)
+else:
+    #------------------------------------------------------------------------------------
+    #                SELECT SUBJECTS
+    #------------------------------------------------------------------------------------
 
-     #found a file and now check to see if enough days and wear time
-     else:
-         nw_data = pd.read_csv(ankle_list[0])
-         # minimimum of 20 hours of wear time - drop days tat are less than minium of 72000 secs (20 hours)
-         mw_data = nw_data[nw_data['wear'] >= 72000]
-         if len(nw_data) < 7:
-             print('File: ' + subject + ' less than 7 days ' + '\n')
+    #Read in the Demographic file and check total number
+    path = nimbal_drive + demo_path
+    subject_data = read_demo_ondri_data(path)
+    #subject_cohort = demodata[['SUBJECT','COHORT','AGE']]
+    counts = subject_data.groupby("COHORT").size().reset_index(name="n")
+    print('\nTotal # subjects in starting list: \t' + str(len(subject_data)) + '\n')
+
+    #select only those in cohorts of interest, and over 49 years
+    group_name = ['Community Dwelling', 'PD', 'AD/MCI', 'CVD']
+    over40 = subject_data[subject_data["AGE"] > 49]
+    selected = over40[subject_data["COHORT"].isin(group_name)]
+
+    #special rule - subject OND09_SBH0202 is in wheel chair - so remove for this analysis
+    #TODO: check removal a specific subejct by id number
+    selected = selected[selected['SUBJECT'] != 'OND09_SBH0202']
+    selected = selected.reset_index(drop=True)
+    print('\nTotal # subjects in all target groups list: \t' + str(len(selected)) + '\n')
+    counts = selected.groupby("COHORT").size().reset_index(name="n")
+    print(counts)
+
+    ########################################################
+    # loop through each eligible subject heck for Min days and min hour and ankle sensor
+    subjs_to_drop = []
+    for i, subject in enumerate(selected['SUBJECT']):
+         #first find the Ankle, Wrist and other nonwear
+         temp = nw_path + subject + '*_NONWEAR_DAILY.csv'
+         match = glob.glob(temp)
+         ankle_list = [file for file in match if 'Ankle' in file]
+         #wrist_list = [file for file in match if 'Wrist' in file]
+         # chest_list = [file for file in match if 'Chest' in file]
+
+         #check number of ankle files
+         if len(ankle_list) < 1:
+             print ('File: ' + subject + ' no ankle nonwear file' +'\n')
              subjs_to_drop.append(i)
 
-#drop subjs that do not meet criteria
-selected = selected.drop(subjs_to_drop)
-print('\nTotal # subjects in after screening for min days/hours: \t' + str(len(selected)) + '\n')
-counts = selected.groupby("COHORT").size().reset_index(name="n")
-print(counts)
+         #found a file and now check to see if enough days and wear time
+         else:
+             nw_data = pd.read_csv(ankle_list[0])
+             # minimimum of 20 hours of wear time - drop days tat are less than minium of 72000 secs (20 hours)
+             nw_data = nw_data[nw_data['wear'] >= 72000]
+             if len(nw_data) < 7:
+                 print('File: ' + subject + ' less than 7 days ' + '\n')
+                 subjs_to_drop.append(i)
 
-#rename column head to match steps files
-selected = selected.rename(columns={"SUBJECT": "subj"})
-table1 = build_table(selected,['AGE'], ['SEX','COHORT', 'MRTL_STATUS','EMPLOY_STATUS', 'LIVING_CIRCUM'], cohort_col='COHORT')
-table1.loc[table1['variable'].duplicated(),'variable'] = ''
-fpath = nimbal_drive + paper_path+"Final_tables_figures\\Table1_demographic.xlsx"
-table1.to_excel(fpath, index=False)
-print ('Table saved to ' + fpath)
+    #drop subjs that do not meet criteria
+    selected = selected.drop(subjs_to_drop)
+    selected = selected.reset_index(drop=True)
+    print('\nTotal # subjects in after screening for min days/hours: \t' + str(len(selected)) + '\n')
+    counts = selected.groupby("COHORT").size().reset_index(name="n")
+    print(counts)
+
+    #rename column head to match steps files
+    selected = selected.rename(columns={"SUBJECT": "subject"})
+    #Write subject list
+    fpath = nimbal_drive + paper_path+"Final_tables_figures\\Subject_list.csv"
+    selected.to_csv(fpath, index=False)
+    print ('Subject list saved to ' + fpath)
+
+    table1 = build_table(selected,['AGE'], ['SEX','COHORT', 'MRTL_STATUS','EMPLOY_STATUS', 'LIVING_CIRCUM'], cohort_col='COHORT')
+    table1.loc[table1['variable'].duplicated(),'variable'] = ''
+    fpath = nimbal_drive + paper_path+"Final_tables_figures\\Table1_demographic.xlsx"
+    #Write table to file
+    table1.to_excel(fpath, index=False)
+    print ('Table saved to ' + fpath)
+
 
 
 #----------------------------------------------------------------------------------
-#  Loop through each subject reading in STEPS, GAIT, NONWEAR, SLEEP files
+#  CRETAE STEPS BY BOUT file Loop through each subject reading in STEPS, GAIT, NONWEAR, SLEEP files
 #----------------------------------------------------------------------------------
-
-#output dataframe
-
 #--------------------------------------------------------------
 # OUTPUT FORMAT - # strides
 # SUBJ, Period (All,1010,Wake), DAY, DofWeek, Wear time, Total, Unbouted, Bouted, 0-5, 5-10, 10-30, 30-60, 60-180,180-600, >600]
 #--------------------------------------------------------------
-steps_summary_output = pd.DataFrame(columns=["subject", "period", "day", "day_of_week", "wear_time", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s" ])
 
-for j, subject in enumerate(selected['subj']):
-    visit = '01'
-    print('Subject: ' + subject)
+if bouts_file_created:
+    # Read bouts file
+    print ('reading steps bout list')
+    steps_summary_output = pd.read_csv(output_path+ 'steps_bouts_all.csv')
+else:
 
-    # Read all data for the subject
-    steps = pd.read_csv(step_path + subject + '_' + visit + '_GAIT_STEPS.csv')
-    print ('Steps file length:' +str(len(steps)))
-    bouts = pd.read_csv(bout_path + subject + '_' + visit + '_GAIT_BOUTS.csv')
-    print('gait bouts file length:' + str(len(bouts)))
-    daily = pd.read_csv(daily_path + subject + '_' + visit + '_GAIT_DAILY.csv')
-    print('Daily gait file length:' + str(len(daily)))
-    sleep = pd.read_csv(sleep_path  + subject + '_' + visit + '_SPTW.csv')
-    print('Sleep file length:' + str(len(sleep)))
+    steps_summary_output = pd.DataFrame(columns=["subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"])
 
-    # study_code,subject_id,coll_id,device_type,device_location,accel_std_thresh_mg,low_temperature_cutoff,high_temperature_cutoff,temp_dec_roc,temp_inc_roc,id,event,start_time,end_time,
-    # OND09,SBH0001, 01, AXV6, RAnkle, 9,23,31.5 - 0.3, 0.05, 3, wear, 01: 58.4, 01: 08.8
-    nw_bouts = pd.read_csv(nw_bouts_path + subject + '_' + visit + '_NONWEAR.csv')
-    print('Nonwear bouts file length:' + str(len(nw_bouts)))
+    for j, subject in enumerate(selected['subject']):
+        visit = '01'
+        print('\n\nSubject: ' + subject)
 
-    temp = nw_path + subject + '*_NONWEAR_DAILY.csv'
-    match = glob.glob(temp)
-    ankle_nw = [file for file in match if 'Ankle' in file]
-    file = ankle_nw[0]
-    nw_daily = pd.read_csv(file)
-    print('Non-wear length:' + str(len(nw_daily)))
+        # Read all data for the subject
+        steps = pd.read_csv(step_path + subject + '_' + visit + '_GAIT_STEPS.csv')
+        print ('Steps file length:' +str(len(steps)))
+        bouts = pd.read_csv(bout_path + subject + '_' + visit + '_GAIT_BOUTS.csv')
+        print('gait bouts file length:' + str(len(bouts)))
+        daily = pd.read_csv(daily_path + subject + '_' + visit + '_GAIT_DAILY.csv')
+        print('Daily gait file length:' + str(len(daily)))
+        try:
+            sleep = pd.read_csv(sleep_path + subject + '_' + visit + '_SPTW.csv')
+        except FileNotFoundError:
+            print(f'Sleep file not found for {subject} {visit}')
+            sleep = pd.DataFrame()  # empty dataframe
+        print('Sleep file length: ' + str(len(sleep)))
 
-    # drop duplicate columns from daily before merge with NW
-    daily.drop(['study_code', 'subject_id', 'coll_id', 'date', ], axis=1, inplace=True)
-    # combine nonwear and daily steps by day_num
-    merged_daily = pd.merge(nw_data, daily, on='day_num')
+        # study_code,subject_id,coll_id,device_type,device_location,accel_std_thresh_mg,low_temperature_cutoff,high_temperature_cutoff,temp_dec_roc,temp_inc_roc,id,event,start_time,end_time,
+        # OND09,SBH0001, 01, AXV6, RAnkle, 9,23,31.5 - 0.3, 0.05, 3, wear, 01: 58.4, 01: 08.8
+        temp = nw_bouts_path + subject + '*_NONWEAR.csv'
+        match = glob.glob(temp)
+        nw_bouts_list = [file for file in match if 'ankle'.casefold() in file.casefold()]
+        nw_bouts = pd.read_csv(nw_bouts_list[0])
+        print('Nonwear bouts file length:' + str(len(nw_bouts)))
 
-    # remove days that are only partial (nwear <70000?)
-    # minimimum of 20 hours of wear time
-    merged_daily = merged_daily[merged_daily['wear'] > 72000]  # 86400 secs in 24 hours
-    merged_daily['date'] = pd.to_datetime(merged_daily['date'])
-    merged_daily['date'] = merged_daily['date'].dt.date
-    # remove days that are greate than Max days (we ahave already onyl included ths with MIN
-    #keep only the first 7 days
-    merged_daily = merged_daily.head(7)
+        temp = nw_path + subject + '*_NONWEAR_DAILY.csv'
+        match = glob.glob(temp)
+        ankle_nw = [file for file in match if 'Ankle' in file]
+        file = ankle_nw[0]
+        nw_daily = pd.read_csv(file)
+        #print('Non-wear length:' + str(len(nw_daily)))
 
-    period_list = ['24hr','1010', 'Wake']
-    #--------------------------------------------------------------
-    # OUTPUT FORMAT - # strides
-    # SUBJ, Period (All,1010,Wake), DAY, DofWeek, Wear time, Total, Unbouted, Bouted, 0-5, 5-10, 10-30, 30-60, 60-180,180-600, >600]
-    #--------------------------------------------------------------
+        # drop duplicate columns from daily before merge with NW
+        daily.drop(['study_code', 'subject_id', 'coll_id', 'date', ], axis=1, inplace=True)
+        # combine nonwear and daily steps by day_num
+        merged_daily = pd.merge(nw_daily, daily, on='day_num')
 
-    #--------------------------------------------------------------
-    # mask by period
-    #--------------------------------------------------------------
-    #mask out non-wear bouts to start
-    mask = pd.Series(False, index=steps.index)
-    for _, bout in nw_bouts.iterrows():
-        mask |= steps['start time'].between(bout['start time'], bout['end time'])
-    steps_filtered = steps[~mask]
+        # remove days that are only partial (nwear <70000?)
+        # minimimum of 20 hours of wear time
+        merged_daily = merged_daily[merged_daily['wear'] > 72000]  # 86400 secs in 24 hours
+        merged_daily['date'] = pd.to_datetime(merged_daily['date'])
+        merged_daily['date'] = merged_daily['date'].dt.date
+        # remove days that are greate than Max days (we ahave already onyl included ths with MIN
+        #keep only the first 7 days
+        merged_daily = merged_daily.head(7)
 
-    #mask out other when appropriate - eg cycling, prone
+        period_list = ['24hr','1010', 'Wake']
+        #--------------------------------------------------------------
+        # OUTPUT FORMAT - # strides
+        # SUBJ, Period (All,1010,Wake), DAY, DofWeek, Wear time, Total, Unbouted, Bouted, 0-5, 5-10, 10-30, 30-60, 60-180,180-600, >600]
+        #--------------------------------------------------------------
 
-    for i,period in enumerate(period_list):
-        print ('Period: ' + period)
-        for i, row in merged_daily.iterrows():
-            print('Day: ' + str(i))
-            wear = row['wear']
-            curr_day = row['date']
-            day_of_week =  curr_day.strftime("%A")
-            daily_total_steps = row['total_steps']
+        #--------------------------------------------------------------
+        # mask by period
+        #--------------------------------------------------------------
+        #mask out non-wear bouts to start
+        mask = pd.Series(False, index=steps.index)
+        for _, bout in nw_bouts.iterrows():
+            mask |= steps['step_time'].between(bout['start_time'], bout['end_time'])
+        steps_filtered = steps[~mask]
 
-            # STEPS *********************
-            steps['date'] = pd.to_datetime(steps['step_time']).dt.date
-            steps_all = steps[steps['date'] == curr_day]
-            steps_all = steps_all.reset_index(drop=True)
-            steps_all['step_time'] = pd.to_datetime(steps_all['step_time'])
+        #mask out other when appropriate - eg cycling, prone
 
-            # BOUTS **********************
-            bouts['date'] = pd.to_datetime(bouts['start_time']).dt.date
-            bouts['start_time'] = pd.to_datetime(bouts['start_time'])
-            bouts['end_time'] = pd.to_datetime(bouts['end_time'])
-            bouts_all = bouts[bouts['date'] == curr_day]
+        for i,period in enumerate(period_list):
+            print ('\nPeriod: ' + period, end = '  ')
 
-            # SLEEP **********************
-            if len(sleep) > 0:
-                sleep['date'] = pd.to_datetime(bouts['start_time']).dt.date
-                sleep['start_time'] = pd.to_datetime(bouts['start_time'])
-                sleep['end_time'] = pd.to_datetime(bouts['end_time'])
-                sleep = sleep[sleep['overnight']]
+            for i, row in merged_daily.iterrows():
+                print('Day: ' + str(i), end='  ')
+                wear = row['wear']
+                curr_day = row['date']
+                day_of_week = curr_day.strftime("%A")
+                daily_total_steps = row['total_steps']
 
-                mask = ((sleep['start_time'].dt.date == curr_day) | (sleep['end_time'].dt.date == curr_day))
-                # Latest start_time after noon ON curr_day
-                bed_time = (sleep.loc[(sleep['start_time'].dt.date == curr_day) & (sleep['start_time'].dt.hour >= 12), 'start_time'].max())
-                # Latest end_time before noon ON curr_day
-                wake_time = (sleep.loc[(sleep['end_time'].dt.date == curr_day) & (sleep['end_time'].dt.hour < 12), 'end_time'].max())
+                # STEPS *********************
+                steps['date'] = pd.to_datetime(steps['step_time']).dt.date
+                steps_all = steps[steps['date'] == curr_day]
+                steps_all = steps_all.reset_index(drop=True)
+                steps_all['step_time'] = pd.to_datetime(steps_all['step_time'])
+
+                # BOUTS **********************
+                bouts['date'] = pd.to_datetime(bouts['start_time']).dt.date
+                bouts['start_time'] = pd.to_datetime(bouts['start_time'])
+                bouts['end_time'] = pd.to_datetime(bouts['end_time'])
+                bouts_all = bouts[bouts['date'] == curr_day]
+
+                if period == '24hr':
+                    #################################################
+                    # 24 hour steps
+                    total_steps = len(steps_all)
+                    temp = steps_all[steps_all['gait_bout_num'] == 0]
+                    total_steps_unbouted = len(temp)
+                    steps_df = steps_all
+                    bouts_df = bouts_all
+                    coll_hours = 24
+
+                elif period == '1010':
+                    ################################################
+                    # 10 AM to 10 PM steps
+                    # mask data
+                    tenAM = datetime.datetime.combine(curr_day, time(10, 0))
+                    tenPM = datetime.datetime.combine(curr_day, time(22, 0))
+
+                    steps_df = steps_all[(steps_all['step_time'] > tenAM) & (steps_all['step_time'] <= tenPM)]
+                    total_steps = len(steps_df)
+                    temp = steps_df[steps_df['gait_bout_num'] == 0]
+                    total_steps_unbouted = len(temp)
+                    bouts_df = bouts_all[((bouts_all['start_time'] >= tenAM) & (bouts_all['end_time'] <= tenPM))]
+                    coll_hours = 12
+
+                elif period == 'Wake':
+                    ################################################
+                    # wake_time to bed_time
+                    if len(sleep) > 0:
+                        sleep['date'] = pd.to_datetime(sleep['start_time']).dt.date
+                        sleep['start_time'] = pd.to_datetime(sleep['start_time'])
+                        sleep['end_time'] = pd.to_datetime(sleep['end_time'])
+                        sleep = sleep[sleep['overnight']]
+
+                        mask = ((sleep['start_time'].dt.date == curr_day) | (sleep['end_time'].dt.date == curr_day))
+
+                        # Latest start_time after noon ON curr_day
+                        bed_time = (sleep.loc[(sleep['start_time'].dt.date == curr_day) & (
+                                    sleep['start_time'].dt.hour >= 12), 'start_time'].max())
+                        # Latest end_time before noon ON curr_day
+                        wake_time = (sleep.loc[(sleep['end_time'].dt.date == curr_day) & (
+                                    sleep['end_time'].dt.hour < 12), 'end_time'].max())
+
+                        if pd.isna(wake_time):
+                            wake_time = datetime.datetime.combine(curr_day, time(0, 1))
+                        if pd.isna(bed_time):
+                            bed_time = datetime.datetime.combine(curr_day, time(23, 59))
+
+                        #mask data
+                        steps_df = steps_all[(steps_all['step_time'] < bed_time) & (steps_all['step_time'] > wake_time)]
+                        total_steps = len(steps_df)
+                        temp = steps_df[steps_df['gait_bout_num'] == 0]
+                        total_steps_unbouted = len(temp)
+                        bouts_df = bouts_all[((bouts_all['start_time'] < bed_time) & (bouts_all['end_time'] > wake_time))]
+                        coll_hours = round(((bed_time - wake_time).total_seconds() / 3600),1)
+                        #print('Wake time: ', wake_time, '   Bed_time', bed_time, ' Duration: ', coll_hours)
+
+                if period == "Wake" and len(sleep) < 1:
+                    new_row = [subject, period, *['None']*14]
+                    print (new_row)
+                else:
+                    bin_width_count, bin_width_sum = steps_in_bouts(bouts_df, bin_width_time)
+                    #convert
+                    bin_width_sum = [int(x) for x in bin_width_sum]
+
+                    #data row
+                    #subject, period, curr_day, DofWeek, wear, totals_steps_daily, total_steps_summed, total_unbouted, 0-5, 5-10, 10-30, 30-60, 60-180,180-600, >600]
+                    new_row = [subject, period, coll_hours, str(curr_day), day_of_week, wear, daily_total_steps, total_steps, total_steps_unbouted, *bin_width_sum]
+
+                #APPEND row
+                steps_summary_output.loc[len(steps_summary_output)] = new_row
+
+    #write file to
+    print('Saving output file')
+    steps_summary_output.to_csv(output_path+ 'steps_bouts_all.csv', index=False)
+
+#---------------------------------------------------------------------
+# part 1 - differences in period 24HR, 1010, wake
+# compare totals, bouted and unbouted (medians across subetss)
+#---------------------------------------------------------------------
 
 
-            if period == '24hr':
-                #################################################
-                # 24 hour steps
-                total_steps = len(steps_all)
-                temp = steps_all[steps_all['gait_bout_num'] == 0]
-                total_steps_unbouted = len(temp)
-                steps_df = steps_all
-                bouts_df = bouts_all
-                coll_hours = 24
+# Columns: "subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"]
+# Means, medians, std by subject first - within each period and across days
+median_df = (steps_summary_output.groupby(["subject", "period"])[["wear_time", "total_daily", "total", "unbouted"]].median().reset_index())
+median= median_df.merge(selected[['subject', 'COHORT', 'AGE']], on='subject', how='left')
+# Repeated ANOVA test period differences on total unilateral steps
+# Table to plot means and STD across the period
+anova, descriptive, posthoc = _2wayanova(median, f_within = 'period', f_between = 'COHORT', var = ['total', 'total_daily'])
 
-            elif period == '1010':
-                ################################################
-                # 10 AM to 10 PM steps
-                # mask data
-                tenAM = datetime.combine(curr_day, time(10, 0))
-                tenPM = datetime.combine(curr_day, time(22, 0))
+mean_df = (steps_summary_output.groupby(["subject", "period"])[["wear_time", "total_daily", "total", "unbouted"]].mean().reset_index())
+mean= mean_df.merge(selected[['subject', 'COHORT', 'AGE']], on='subject', how='left')
 
-                steps_df = steps_all[(steps_all['step_time'] > tenAM) & (steps_all['step_time'] <= tenPM)]
-                total_steps = len(steps_df)
-                temp = steps_df[steps_df['gait_bout_num'] == 0]
-                total_steps_unbouted = len(temp)
-                bouts_df = bouts_all[((bouts_all['start_time'] >= tenAM) & (bouts_all['end_time'] <= tenPM))]
-                coll_hours = 12
 
-            elif period == 'wake':
-                ################################################
-                # wake_time to bed_time
-                #mask data
-                steps_df = steps_all[(steps_all['step_time'] > bed_time) & (steps_all['step_time'] <= wake_time)]
-                total_steps = len(steps_df)
-                temp = steps_df[steps_df['gait_bout_num'] == 0]
-                total_steps_unbouted = len(temp)
-                bouts_df = bouts_all[((bouts_all['start_time'] >= bed_time) & (bouts_all['end_time'] <= wake_time))]
-                coll_hours = (bed_time - wake_time).total_seconds() / 3600
-
-            if period == "wake" and len(sleep) <1:
-                row = [subject, period, [NA_list]]
-
-            else:
-                bin_width_count, bin_width_sum = steps_in_bouts(bouts_df, bin_width_time)
-                #data row
-                #subject, period, curr_day, DofWeek, wear, totals_steps_daily, total_steps_summed, total_unbouted, 0-5, 5-10, 10-30, 30-60, 60-180,180-600, >600]
-                row = [subject, period, coll_hours, curr_day, day_of_week, wear, daily_total_steps, total_steps, total_steps_unbouted, [bin_width_count]]
-
-            #APPEND row
-#write
