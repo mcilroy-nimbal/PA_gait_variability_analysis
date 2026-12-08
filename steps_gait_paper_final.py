@@ -31,7 +31,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 from datetime import datetime, time
 from steps_final_functions import (read_demo_ondri_data, create_table, build_table, steps_in_bouts, _2wayanova,
-                                   _1wayanova, mean_vs_median, calc_night_steps, paper_results_fig1)
+                                   _1wayanova, mean_vs_median, calc_night_steps, paper_results_fig2, paper_results_fig3)
 from Gait_bout_basic_anal_graphs import (calc_basic_stride_bouts_stats, bouts_SML)
 import numpy as np
 import seaborn as sns
@@ -396,21 +396,27 @@ if period_analysis:
     cohort_summary.to_csv(output_path+"data_files\\wear_percent_24hr_by_cohort.csv",float_format='%.4f')
 
 if bout_analysis:
-
     df = steps_summary_output[steps_summary_output['period'] == "24hr"]
     bout_list = ["0-5c", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
     df['all_bouted'] = df[bout_list].sum(axis=1)
     var_list = ["total","unbouted", "all_bouted", "0-5c", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
     summary = (df.groupby("subject")[var_list].agg(["sum","mean", "std"]).reset_index())
     summary.columns = [f"{col[0]}_{col[1]}"for col in summary.columns]
-    summary = summary.reset_index()
+
+    #plot figure0 - cummualtive distribution freqeuncy of bouts
+    #nned to use old one? or rdo this from the bout data from each subject?
 
     #plot Figure 1 of results (no stats needed here
-    paper_results_fig1(summary, output_path)
+    paper_results_fig2(summary, output_path)
+
+    #Get CORT backinto the file
+    summary = summary.rename(columns={"subject_": "subject"})
+    summary = summary.merge(selected[["subject", "COHORT", "AGE"]],on="subject",how="left")
 
     #plot Figure 2 - stats are required
+    #keep only unbouted and the bin list
 
-
+    paper_results_fig3(summary, output_path)
 
 
 

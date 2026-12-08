@@ -269,7 +269,7 @@ def calc_night_steps(df):
     night_df['period'] = 'night'
     return pd.concat([df, night_df], ignore_index=True)
 
-def paper_results_fig1(summary, output_path):
+def paper_results_fig2(summary, output_path):
     # plot 1 all subjects
     temp = pd.DataFrame(
         {'Total': summary['total_mean'], 'Bouted': summary['all_bouted_mean'], 'Unbouted': summary['unbouted_mean']})
@@ -290,3 +290,50 @@ def paper_results_fig1(summary, output_path):
     plt.close
 
     return
+
+def paper_results_fig3(summary, output_path):
+    ######################################################################################
+    # Bout histogram - Total and percent steps - MEANS AND STD
+    plot_labels = ['Unbouted', '<5', '5-10', '10-30', '30-60', '60-180', '180-600', '>600']
+    summary1 = []
+    summary2 = []
+    print('Running BIN bout analysis - means - all bouts')
+
+
+
+    for index, group in enumerate(groups):
+        group_24hr = pd.read_csv(
+            common_path + 'summary_group_level\\' + study + '_24hr_' + group + '_bout_duration__group_stats_' + central + '.csv')
+        group_pct_24hr = pd.read_csv(
+            common_path + 'summary_group_level\\' + study + '_24hr_' + group + '_bout_duration__pct_group_stats_' + central + '.csv')
+
+        # plot_labels = ['Total', 'Unbouted', '<5', '5-10', '10-25', '25-50', '50-100', '100-300', '>300']
+        plot_labels = ['Unbouted', '<5', '5-10', '10-30', '30-60', '60-180', '180-600', '>600']
+        central_24hr_nototal = group_24hr.iloc[1:].reset_index(drop=True)
+        central_24hr_pct_nototal = group_pct_24hr.iloc[1:].reset_index(drop=True)
+
+        fig, axs = plt.subplots(2, figsize=(6, 9))
+        # median std strides
+        ticks = list(range(len(plot_labels)))
+        axs[0].bar(central_24hr_nototal.index, central_24hr_nototal[central1].values, yerr=central_24hr_nototal['Std'],
+                   capsize=5, color='lightblue', edgecolor='black')
+        # axs[0].set_title(central1 + ' unilateral steps / day by bout length', fontsize=14)
+        axs[0].set_xlabel('Bout length (sec)', fontsize=14)
+        axs[0].set_ylabel('Unilateral steps / day', fontsize=14)
+        axs[0].set_xticks(ticks=ticks, labels=plot_labels, fontsize=10)
+        axs[0].set_ylim(bottom=0, top=2250)
+
+        # median std strides
+        ticks = list(range(len(plot_labels)))
+        axs[1].bar(central_24hr_pct_nototal.index, central_24hr_pct_nototal[central1].values,
+                   yerr=central_24hr_pct_nototal['Std'], capsize=5, color='lightgreen', edgecolor='black')
+        # axs[1].set_title('Percent ' + central + ' unilateral steps/day by bout length', fontsize=14)
+        axs[1].set_xlabel('Bout length (sec)', fontsize=14)
+        axs[1].set_ylabel('% of total unilateral steps / day', fontsize=14)
+        axs[1].set_xticks(ticks=ticks, labels=plot_labels, fontsize=10)
+        axs[1].set_ylim(bottom=0, top=35)
+
+        # axs.tick_params(axis='both', labelsize=14)
+        plt.tight_layout()
+        plt.savefig(nimbal_drive + paper_path + "Figures_tables\\Figures\\Figure_" + group + "_bout_bins_histogram.png")
+        plt.close()
