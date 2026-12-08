@@ -122,79 +122,149 @@ def steps_in_bouts (bouts_df, bin_width_time):
 
     return bin_width_count, bin_width_sum
 
-def _2wayanova(df, f_within, f_between, var):
+def _2wayanova(df, f_within, f_between, central, variance, dep_var):
 
     # =====================================================
     # RESULT STORAGE
     # =====================================================
-    model_results = []
-    descriptive_results = []
-    posthoc_results = []
+    anova = []
+    stats = []
+    posthoc = []
 
     # =====================================================
     # ANALYSIS LOOP
     # =====================================================
-    for dv in var:
+    for dv in dep_var:
 
         print(f'Analyzing {dv}')
-        model_df = df[['subject', f_between, f_within, dv]].dropna(subset=[dv])
 
-        # =================================================
-        # MIXED MODEL
-        # =================================================
-        try:
-            model = mixedlm(f"{dv} ~ C({f_within}) * C({f_between})", data=model_df, groups=model_df["subject"])
-            result = model.fit()
+        #==================================================
+        # PINGUIN 2 way mixed
+        #==================================================
 
-            coef_table = pd.DataFrame({'Effect': result.params.index, 'Estimate': result.params.values, 'SE': result.bse.values,
-                                        'Statistic': result.tvalues.values, 'Pvalue': result.pvalues.values})
-            coef_table['Variable'] = dv
-            model_results.append(coef_table)
+        # ANOVA
+        aov = pg.mixed_anova(data=df, dv=dv, within=f_within, between=f_between, subject='subject')
+        aov['Variable'] = dv
+        anova.append(aov)
 
-        except Exception as e:
-            print(f'Model failed for {dv}: {e}')
-
-        # =================================================
-        # DESCRIPTIVE STATISTICS
-        # =================================================
-
-        desc = (model_df.groupby(['COHORT', 'period'])[dv].agg(Mean='mean', SD='std', N='count').reset_index())
+        # Descriptives
+        desc = (df.groupby([f_within])[dv].agg(['count', central, variance]).reset_index())
         desc['Variable'] = dv
-        descriptive_results.append(desc)
+        stats.append(desc)
+        desc = (df.groupby([f_between])[dv].agg(['count', central, variance]).reset_index())
+        desc['Variable'] = dv
+        stats.append(desc)
+        desc = (df.groupby([f_between, f_within])[dv].agg(['count', central, variance]).reset_index())
+        desc['Variable'] = dv
+        stats.append(desc)
 
-        # =================================================
-        # PERIOD POST-HOCS
-        # =================================================
-        try:
-            period_posthoc = pg.pairwise_tests(data=model_df, dv=dv, within='period', subject='subj', padjust='holm')
+        # Pairwise tests
+        ph = pg.pairwise_tests(data=df, dv=dv, within=f_within, between=f_between, subject='subject', interaction=True, padjust='holm')
+        ph['Variable'] = dv
+        posthoc.append(ph)
 
-            period_posthoc['Variable'] = dv
-            period_posthoc['ComparisonType'] = 'Period'
-            posthoc_results.append(period_posthoc)
+    anova_df = pd.concat(anova, ignore_index=True)
+    stats_df = pd.concat(stats, ignore_index=True)
+    posthoc_df = pd.concat(posthoc, ignore_index=True)
 
-        except Exception as e:
-            print(f'Period posthoc failed: {dv}')
-            print(e)
+    return anova_df, stats_df, posthoc_df
 
-        # =================================================
-        # COHORT POST-HOCS
-        # =================================================
-        try:
-            for curr_period in model_df['period'].dropna().unique():
-                temp = model_df[model_df['period'] == curr_period]
-                cohorts = temp['COHORT'].dropna().unique()
-                if len(cohorts) < 2:
-                    continue
 
-                cohort_posthoc = pg.pairwise_tests(data=temp, dv=dv, between='COHORT', padjust='holm')
+def _1wayanova(df, factor, within, central, variance, dep_var):
 
-                cohort_posthoc['Variable'] = dv
-                cohort_posthoc['Period'] = curr_period
-                cohort_posthoc['ComparisonType'] = 'Cohort'
-                posthoc_results.append(cohort_posthoc)
+    # =====================================================
+    # RESULT STORAGE
+    # =====================================================
+    anova = []
+    stats = []
+    posthoc = []
 
-        except Exception as e:
-            print(f'Cohort posthoc failed: {dv}')
-            print(e)
+    # =====================================================
+    # ANALYSIS LOOP
+    # =====================================================
+    for dv in dep_var:
 
-    return model_results, descriptive_results, posthoc_results
+        print(f'Analyzing {dv}')
+
+        #==================================================
+        # PINGUIN 2 way mixed
+        #==================================================
+
+        # ANOVA
+        if within:
+            aov = pg.rm_anova(data=df, dv=dv, within=factor, subject='subject', detailed=True)
+        else:
+            aov = pg.anova(data=df, dv=dv, between=factor, detailed=True)
+
+        aov['Variable'] = dv
+        anova.append(aov)
+
+        # Descriptives
+        desc = (df.groupby([factor])[dv].agg(['count', central, variance]).reset_index())
+        desc['Variable'] = dv
+        stats.append(desc)
+
+        # Pairwise tests
+        if within:
+            ph = pg.pairwise_tests(data=df, dv=dv, within=factor, subject='subject', padjust='holm')
+        else:
+            ph = pg.pairwise_tests(data=df, dv=dv, between =factor, padjust='holm')
+        ph['Variable'] = dv
+        posthoc.append(ph)
+
+    anova_df = pd.concat(anova, ignore_index=True)
+    stats_df = pd.concat(stats, ignore_index=True)
+    posthoc_df = pd.concat(posthoc, ignore_index=True)
+
+    return anova_df, stats_df, posthoc_df
+
+def mean_vs_median (df, var, groups, note):
+    # compare median and mean for total
+    summary = (df.groupby(groups)[var].agg(mean_total="mean", median_total="median", std_total="std").reset_index())
+    summary["diff"] = (summary["mean_total"] - summary["median_total"])
+    summary["p_diff"] = (summary['diff'] / summary["mean_total"])*100
+    corr = summary["mean_total"].corr(summary["median_total"])
+
+    fig, axs = plt.subplots(1, 5, figsize=(25, 5), sharex=False)
+
+    axs[0].scatter(summary["mean_total"], summary["median_total"])
+    axs[0].set_xlabel("Mean Steps")
+    axs[0].set_ylabel("Median Steps")
+    axs[0].set_title(f"A) Mean vs Median Steps (r = {corr:.3f})")
+    max = summary["median_total"].max()
+    axs[0].plot([0,max], [0,max], 'r--')
+
+    axs[1].scatter(summary["mean_total"], summary["std_total"])
+    axs[1].set_xlabel("Mean Steps")
+    axs[1].set_ylabel("STD Steps")
+    axs[1].set_title(f"A) Mean vs STD Steps (r = {corr:.3f})")
+
+    axs[2].hist(summary["diff"], bins=15)
+    axs[2].set_xlabel("Mean - Median Steps")
+    axs[2].set_ylabel("Count")
+    axs[2].set_title("B) Distribution of Mean-Median Differences")
+
+    axs[3].scatter(summary["diff"], summary["std_total"])
+    axs[3].set_xlabel("Difference")
+    axs[3].set_ylabel("STD")
+    axs[3].set_title("C) Mean-median diff versus STD")
+
+    axs[4].scatter(summary["p_diff"], summary["std_total"])
+    axs[4].set_xlabel("Percent Difference")
+    axs[4].set_ylabel("STD")
+    axs[4].set_title("C) Mean-median % diff versus STD")
+
+    fig.suptitle(f"Summary for {var}" + note, fontsize=14)
+    plt.tight_layout()
+    plt.show()
+
+    return fig
+
+def calc_night_steps(df):
+    df_24 = df.loc[df['period'].str.strip().str.lower() == '24hr',['subject', 'COHORT', 'total']]
+    df_wake = df.loc[df['period'].str.strip().str.lower() == 'wake',['subject', 'total']]
+    night_df = df_24.merge(df_wake, on='subject', suffixes=('_24hr', '_wake'))
+    night_df['total'] = (night_df['total_24hr'] - night_df['total_wake'])
+    night_df = night_df[['subject', 'COHORT', 'total']]
+    night_df['period'] = 'night'
+    return pd.concat([df, night_df], ignore_index=True)

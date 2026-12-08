@@ -30,7 +30,8 @@ import os
 import seaborn as sns
 import matplotlib.pyplot as plt
 from datetime import datetime, time
-from steps_final_functions import (read_demo_ondri_data, create_table, build_table, steps_in_bouts, _2wayanova)
+from steps_final_functions import (read_demo_ondri_data, create_table, build_table, steps_in_bouts, _2wayanova,
+                                   _1wayanova, mean_vs_median, calc_night_steps)
 from Gait_bout_basic_anal_graphs import (calc_basic_stride_bouts_stats, bouts_SML)
 import numpy as np
 import seaborn as sns
@@ -84,7 +85,7 @@ max_days = 7
 
 if subjects_selected:
     # Read subject list
-    fpath = nimbal_drive + paper_path + "Final_tables_figures\\Subject_list.csv"
+    fpath = nimbal_drive + paper_path + "Final_tables_figures\\data_files\\Subject_list.csv"
     selected = pd.read_csv(fpath)
     print('Subject list read from ' + fpath)
 
@@ -172,7 +173,7 @@ else:
 if bouts_file_created:
     # Read bouts file
     print ('reading steps bout list')
-    steps_summary_output = pd.read_csv(output_path+ 'steps_bouts_all.csv')
+    steps_summary_output = pd.read_csv(output_path + 'data_files\\steps_bouts_all.csv')
 else:
 
     steps_summary_output = pd.DataFrame(columns=["subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"])
@@ -342,17 +343,91 @@ else:
 # part 1 - differences in period 24HR, 1010, wake
 # compare totals, bouted and unbouted (medians across subetss)
 #---------------------------------------------------------------------
+mean_vs_median = False
+period_analysis_plot = True
+central = 'median'
+variance = 'sem'
+
+if mean_vs_median:
+    #compare median and mean for total
+    # use 24 hrs only
+    df = steps_summary_output[steps_summary_output['period'] == "24hr"]
+
+    fig = mean_vs_median(df, 'total', ['subject'], note = '24hr only')
+    fig.savefig( output_path+ "Figure_A1_mean_vs_median_total.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)    # good practice if generating many figures
+
+    fig = mean_vs_median(df, 'total_daily', ['subject'], note = '24hr only')
+    fig.savefig( output_path+ "Figure_A1_mean_vs_median_total_daily.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)    # good practice if generating many figures
+
+if period_analysis_plot:
+    #uses medians only
+    #also creates table 2 - mdeain and stadna error for coll_hours, total daily, nighttime,  total - by cohort
+
+    median_df = (steps_summary_output.groupby(["subject", "period"])[["coll_hours", "total_daily", "total", "wear_time", "unbouted"]].median().reset_index())
+    print(median_df.groupby('period').size())
+
+    median = median_df.merge(selected[['subject', 'COHORT', 'AGE']], on='subject', how='left')
+    median2 = median[median['subject'] != 'SBH0003'].reset_index(drop=True)
+
+    anova_df, stats_df, posthoc_df = _2wayanova(median2, f_within='period', f_between='COHORT',central=central, variance=variance, dep_var=['total_daily','total', 'wear_time'])
+    anova_df.to_csv(output_path+"stats_files\\median_anova_period_cohort.csv", float_format='%.4f')
+    stats_df.to_csv(output_path+"stats_files\\median_stats_period_cohort.csv", float_format='%.2f')
+    posthoc_df.to_csv(output_path+"stats_files\\median_posthoc_period_cohort.csv",float_format='%.4f')
+
+    median2 = calc_night_steps(median2[['subject', 'COHORT', 'period', 'total']])
+    anova_df, stats_df, posthoc_df = _2wayanova(median2, f_within='period', f_between='COHORT', central=central, variance=variance, dep_var=['total'])
+    anova_df.to_csv(output_path + "stats_files\\median_anova_period_night.csv", float_format='%.4f')
+    stats_df.to_csv(output_path + "stats_files\\median_stats_period_night.csv", float_format='%.2f')
+    posthoc_df.to_csv(output_path + "stats_files\\median_posthoc_period_night.csv", float_format='%.4f')
+
+
+
+
+
+
 
 
 # Columns: "subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"]
 # Means, medians, std by subject first - within each period and across days
-median_df = (steps_summary_output.groupby(["subject", "period"])[["wear_time", "total_daily", "total", "unbouted"]].median().reset_index())
-median= median_df.merge(selected[['subject', 'COHORT', 'AGE']], on='subject', how='left')
+
+median_df = (steps_summary_output.groupby(["subject", "period"])[["coll_hours", "total_daily", "total", "unbouted"]].median().reset_index())
+print(mean_df.groupby('period').size())
+median = median_df.merge(selected[['subject', 'COHORT', 'AGE']], on='subject', how='left')
+
+mean_df = (steps_summary_output.groupby(["subject", "period"])[["coll_hours", "total_daily", "total", "unbouted"]].mean().reset_index())
+mean = mean_df.merge(selected[['subject', 'COHORT', 'AGE']], on='subject', how='left')
+
 # Repeated ANOVA test period differences on total unilateral steps
-# Table to plot means and STD across the period
-anova, descriptive, posthoc = _2wayanova(median, f_within = 'period', f_between = 'COHORT', var = ['total', 'total_daily'])
+#remove SBH_0003 - missing sleep data
+median2 = median[median['subject'] != 'SBH0003'].reset_index(drop=True)
+anova_df, stats_df, posthoc_df = _2wayanova(median2, f_within = 'period', f_between = 'COHORT', var = ['total'])
+anova_df.to_csv(output_path+"median_anova_period_cohort.csv", float_format='%.4f')
+stats_df.to_csv(output_path+"median_stats_period_cohort.csv", float_format='%.2f')
+posthoc_df.to_csv(output_path+"median_posthoc_period_cohort.csv",float_format='%.4f')
 
-mean_df = (steps_summary_output.groupby(["subject", "period"])[["wear_time", "total_daily", "total", "unbouted"]].mean().reset_index())
-mean= mean_df.merge(selected[['subject', 'COHORT', 'AGE']], on='subject', how='left')
+mean2 = mean[mean['subject'] != 'SBH0003'].reset_index(drop=True)
+anova_df, stats, posthoc = _2wayanova(mean2, f_within = 'period', f_between = 'COHORT', var = ['total'])
+anova_df.to_csv(output_path+"mean_anova_period_cohort.csv", float_format='%.4f')
+stats_df.to_csv(output_path+"mean_stats_period_cohort.csv", float_format='%.2f')
+posthoc_df.to_csv(output_path+"mean_posthoc_period_cohort.csv",float_format='%.4f')
 
+# One way anova on collection time for WAKE only across COHORTS
+#slected only wake period from the mean and median dataframes
+median2 = median[median['period'] == 'Wake']
+#remove SBH_0003 - missing sleep data
+median2 = median2[median2['subject'] != 'SBH0003'].reset_index(drop=True)
+anova_df, stats_df, posthoc_df = _1wayanova(median2, factor = 'COHORT', within = False, var = ['coll_hours'])
+anova_df.to_csv(output_path+"stats_files\\median_anova_cohort_wake_only.csv", float_format='%.4f')
+stats_df.to_csv(output_path+"stats_files\\median_stats_cohort_wake_only.csv", float_format='%.2f')
+posthoc_df.to_csv(output_path+ "stats_files\\median_posthoc_cohort_wake_only.csv",float_format='%.4f')
 
+#slected only wake period from the mean and median dataframes
+mean2 = mean[mean['period'] == 'Wake']
+#remove SBH_0003 - missing sleep data
+mean2 = mean2[mean2['subject'] != 'SBH0003'].reset_index(drop=True)
+anova_df, stats_df, posthoc_df = _1wayanova(mean2, factor = 'COHORT', within = False, var = ['coll_hours'])
+anova_df.to_csv(output_path+"mean_anova_cohort_wake_only.csv", float_format='%.4f')
+stats_df.to_csv(output_path+"mean_stats_cohort_wake_only.csv", float_format='%.2f')
+posthoc_df.to_csv(output_path+"mean_posthoc_cohort_wake_only.csv",float_format='%.4f')
