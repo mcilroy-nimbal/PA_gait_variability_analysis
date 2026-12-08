@@ -268,3 +268,25 @@ def calc_night_steps(df):
     night_df = night_df[['subject', 'COHORT', 'total']]
     night_df['period'] = 'night'
     return pd.concat([df, night_df], ignore_index=True)
+
+def paper_results_fig1(summary, output_path):
+    # plot 1 all subjects
+    temp = pd.DataFrame(
+        {'Total': summary['total_mean'], 'Bouted': summary['all_bouted_mean'], 'Unbouted': summary['unbouted_mean']})
+    # Melt the DataFrame to long format for seaborn
+    melted_df = temp.melt(var_name='Window', value_name='Total steps')
+    # Create the swarm plot
+    plt.figure(figsize=(6, 5))
+    sns.boxplot(data=melted_df, x="Window", y="Total steps", showcaps=True, hue="Window",
+                boxprops={'facecolor': 'None'},  # transparent box so swarm is visible
+                showfliers=False)  # hide outliers (swarm will show them)
+    # Overlay swarm plot
+    sns.swarmplot(x='Window', y='Total steps', data=melted_df, hue="Window", size=4)
+    plt.ylim(bottom=0, top=12000)
+    plt.xlabel('Analysis Window', fontsize=14)
+    plt.ylabel('Average unilateral steps / day', fontsize=14)
+    plt.tight_layout()
+    plt.savefig(output_path + "Figure_1_all_bouted_unbouted", dpi=300, bbox_inches="tight")
+    plt.close
+
+    return

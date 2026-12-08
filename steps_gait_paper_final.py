@@ -31,7 +31,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 from datetime import datetime, time
 from steps_final_functions import (read_demo_ondri_data, create_table, build_table, steps_in_bouts, _2wayanova,
-                                   _1wayanova, mean_vs_median, calc_night_steps)
+                                   _1wayanova, mean_vs_median, calc_night_steps, paper_results_fig1)
 from Gait_bout_basic_anal_graphs import (calc_basic_stride_bouts_stats, bouts_SML)
 import numpy as np
 import seaborn as sns
@@ -85,7 +85,7 @@ max_days = 7
 
 if subjects_selected:
     # Read subject list
-    fpath = nimbal_drive + paper_path + "Final_tables_figures\\data_files\\Subject_list.csv"
+    fpath = nimbal_drive + paper_path + "Final_tables_figures\\data_files\\Subject_list_and_demo_n191.csv"
     selected = pd.read_csv(fpath)
     print('Subject list read from ' + fpath)
 
@@ -149,7 +149,7 @@ else:
     #rename column head to match steps files
     selected = selected.rename(columns={"SUBJECT": "subject"})
     #Write subject list
-    fpath = nimbal_drive + paper_path+"Final_tables_figures\\Subject_list.csv"
+    fpath = nimbal_drive + paper_path+"Final_tables_figures\\Subject_list_and_demo_n191.csv"
     selected.to_csv(fpath, index=False)
     print ('Subject list saved to ' + fpath)
 
@@ -344,7 +344,9 @@ else:
 # compare totals, bouted and unbouted (medians across subetss)
 #---------------------------------------------------------------------
 mean_vs_median = False
-period_analysis_plot = True
+period_analysis = False
+bout_analysis = True
+
 central = 'median'
 variance = 'sem'
 
@@ -361,7 +363,7 @@ if mean_vs_median:
     fig.savefig( output_path+ "Figure_A1_mean_vs_median_total_daily.png", dpi=300, bbox_inches="tight")
     plt.close(fig)    # good practice if generating many figures
 
-if period_analysis_plot:
+if period_analysis:
     #uses medians only
     #also creates table 2 - mdeain and stadna error for coll_hours, total daily, nighttime,  total - by cohort
 
@@ -387,10 +389,62 @@ if period_analysis_plot:
     #add wear_time for each subejct and then calcualte percentgae for each subject
     df = steps_summary_output[steps_summary_output['period'] == "24hr"]
     summary = (df.groupby("subject", as_index=False).agg(total_wear_time=("wear_time", "sum")))
-    summary["wear_pct"] = summary["total_wear_time"] / 604800 * 100
+    summary = summary.merge(selected[['subject', 'COHORT', 'AGE']])
+    summary["wear_pct"] = 100 * summary["total_wear_time"] / 604800
     cohort_summary = (summary.groupby("COHORT").agg(N=("wear_pct", "count"), Mean=("wear_pct", "mean"), STD=("wear_pct", "std")).reset_index())
-    cohort_summary["SEM"] = (cohort_summary["SE"] / np.sqrt(cohort_summary["N"]))
-    print (cohort_summary)
+    cohort_summary["SEM"] = (cohort_summary["STD"] / np.sqrt(cohort_summary["N"]))
+    cohort_summary.to_csv(output_path+"data_files\\wear_percent_24hr_by_cohort.csv",float_format='%.4f')
+
+if bout_analysis:
+
+    df = steps_summary_output[steps_summary_output['period'] == "24hr"]
+    bout_list = ["0-5c", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
+    df['all_bouted'] = df[bout_list].sum(axis=1)
+    var_list = ["total","unbouted", "all_bouted", "0-5c", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
+    summary = (df.groupby("subject")[var_list].agg(["sum","mean", "std"]).reset_index())
+    summary.columns = [f"{col[0]}_{col[1]}"for col in summary.columns]
+    summary = summary.reset_index()
+
+    #plot Figure 1 of results (no stats needed here
+    paper_results_fig1(summary, output_path)
+
+    #plot Figure 2 - stats are required
+
+
+
+
+
+    '''
+    df["lt30s"] = df[["0-5c", "5-10s", "10-30s"]].sum(axis=1)
+    df["ge30s"] = df[["30-60s", "60-180s", "180-600s", ">600s"]].sum(axis=1)
+    summary = (df.groupby("subject")[["lt30s", "ge30s"]].agg(["sum", "mean", "std"]))
+    summary.columns = [f"{col[0]}_{col[1]}" for col in summary.columns]
+    summary = summary.reset_index()
+    '''
+    fig, axs = plt.subplots(1,2,figsize=(12, 6))
+    axs[0].scatter(summary["lt30s_mean"],summary["lt30s_sum"],label="<30s",s=50)
+    axs[0].scatter(summary["ge30s_mean"],summary["ge30s_sum"],label="≥30s",s=50)
+    axs[0].set_xlabel("Mean Across Days")
+    axs[0].set_ylabel("Sum Across Days")
+    axs[0].set_title("Subject-Level Mean vs Median")
+    axs[0].legend()
+
+    axs[1].scatter(summary["lt30s_median"], summary["lt30s_sum"], label="<30s", s=50)
+    axs[1].scatter(summary["ge30s_median"], summary["ge30s_sum"], label="≥30s", s=50)
+    axs[1].set_xlabel("Median Across Days")
+    axs[1].set_ylabel("Sum Across Days")
+    axs[1].set_title("Subject-Level Mean vs Median")
+    axs[1].legend()
+
+    plt.tight_layout()
+    plt.show()
+    fig.savefig(output_path + "Mean_median_sum_bouts.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+    #total steps within each bout during the week that belong to each bout bin (versus medians or means?)
+
+
 
 
 # Columns: "subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"]
