@@ -382,11 +382,15 @@ if period_analysis_plot:
     stats_df.to_csv(output_path + "stats_files\\median_stats_period_night.csv", float_format='%.2f')
     posthoc_df.to_csv(output_path + "stats_files\\median_posthoc_period_night.csv", float_format='%.4f')
 
-
-
-
-
-
+    #calcualte gand means for wear as percentage of full week - only use 24 hr period
+    #number of secodns in 7 days - 604,800
+    #add wear_time for each subejct and then calcualte percentgae for each subject
+    df = steps_summary_output[steps_summary_output['period'] == "24hr"]
+    summary = (df.groupby("subject", as_index=False).agg(total_wear_time=("wear_time", "sum")))
+    summary["wear_pct"] = summary["total_wear_time"] / 604800 * 100
+    cohort_summary = (summary.groupby("COHORT").agg(N=("wear_pct", "count"), Mean=("wear_pct", "mean"), STD=("wear_pct", "std")).reset_index())
+    cohort_summary["SEM"] = (cohort_summary["SE"] / np.sqrt(cohort_summary["N"]))
+    print (cohort_summary)
 
 
 # Columns: "subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"]
