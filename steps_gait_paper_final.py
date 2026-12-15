@@ -347,7 +347,8 @@ else:
 #---------------------------------------------------------------------
 mean_vs_median = False
 period_analysis = False
-bout_analysis = True
+bout_analysis = False
+bout_cummulative_gini = True
 _30sec_bout_analysis = False
 
 
@@ -415,52 +416,129 @@ if bout_analysis:
     df = steps_summary_output[steps_summary_output['period'] == "24hr"]
     bout_list = ["0-5s", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
     df['all_bouted'] = df[bout_list].sum(axis=1)
-    var_list = ["total","unbouted", "all_bouted", "0-5s", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
+    df['unbouted_pct'] = 100 * df['unbouted']/df['total']
+
+    for bout_name in bout_list:
+        df[bout_name+'_pct'] = 100 * df[bout_name]/df['total']
+
+    var_list = ["total","unbouted", "unbouted_pct", "all_bouted",
+                "0-5s", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s",
+                "0-5s_pct", "5-10s_pct", "10-30s_pct", "30-60s_pct", "60-180s_pct", "180-600s_pct", ">600s_pct"]
     summary = (df.groupby("subject")[var_list].agg(["sum","mean", "std"]).reset_index())
     summary.columns = [f"{col[0]}_{col[1]}"for col in summary.columns]
 
-    #plot figure0 - cummualtive distribution freqeuncy of bouts
-    #nned to use old one? or rdo this from the bout data from each subject?
-
     #plot Figure 2 of results (no stats needed here) - saccter plot of unbouted and boute and total - NO COHORT
     paper_results_fig2(summary, output_path, file_label)
-
 
     #Get COHORT backinto the file
     summary = summary.rename(columns={"subject_": "subject"})
     summary = summary.merge(selected[["subject", "COHORT"]],on="subject",how="left")
 
-    temp = pd.DataFrame({
-        'subject': summary['subject'],
-        'COHORT': summary['COHORT'],
-        'Unbouted': summary['unbouted_mean'],
-        '0-5s': summary['0-5s_mean'],
-        '5-10s': summary['5-10s_mean'],
-        '10-30s': summary['10-30s_mean'],
-        '30-60s': summary['30-60s_mean'],
-        '60-180s': summary['60-180s_mean'],
-        '180-600s': summary['180-600s_mean'],
-        '>600s': summary['>600s_mean']})
+    #run this next fucntion for 3 variaitons - mean steps, percentage total and inter-day variation CV
+    var_list = ['mean','percent', 'CV']
+    for idx, var1 in enumerate(var_list):
 
-    long_df = temp.melt(id_vars=['subject', 'COHORT'], var_name='BoutLength', value_name='MeanValue')
-    anova_df, stats_df, posthoc_df = _2wayanova(long_df, f_within='BoutLength', f_between='COHORT', central="mean",
-                                               variance="std", dep_var=['MeanValue'])
-    anova_df.to_csv(output_path + "stats_files\\"+file_label+"mean_anova_steps_bouts_by_cohort.csv", float_format='%.4f')
-    stats_df.to_csv(output_path + "stats_files\\"+file_label+"mean_stats_steps_bouts_by_cohort.csv", float_format='%.2f')
-    posthoc_df.to_csv(output_path + "stats_files\\"+file_label+"mean_posthoc_steps_bouts_by_cohort.csv", float_format='%.4f')
+        if var1 == 'mean':
+            temp = pd.DataFrame({'subject': summary['subject'],'COHORT': summary['COHORT'],'Unbouted': summary['unbouted_mean']})
+            for var in bout_list:
+                temp[f'{var}_cv'] = summary[f'{var}_mean']
 
-    #keep only unbouted and the bin list
-    paper_results_fig3(summary, bout_list, output_path, file_label)
+        elif var1 == 'percent':
+            temp = pd.DataFrame({'subject': summary['subject'], 'COHORT': summary['COHORT'], 'Unbouted': summary['unbouted_pct_mean']})
+            for var in bout_list:
+                temp[f'{var}_cv'] = summary[f'{var}_pct_mean']
 
+        else:
+            temp = pd.DataFrame({'subject': summary['subject'], 'COHORT': summary['COHORT'], 'Unbouted': (100 * summary['unbouted_std'] / summary['unbouted_mean'])})
+            for var in bout_list:
+                temp[f'{var}_cv'] = (100 * summary[f'{var}_std'] / summary[f'{var}_mean'])
 
+        long_df = temp.melt(id_vars=['subject', 'COHORT'], var_name='BoutLength', value_name='MeanValue')
+        anova_df, stats_df, posthoc_df = _2wayanova(long_df, f_within='BoutLength', f_between='COHORT', central="mean",
+                                                   variance="std", dep_var=['MeanValue'])
+        anova_df.to_csv(output_path + "stats_files\\"+file_label+"mean_anova_"+var1+"_steps_bouts_by_cohort.csv", float_format='%.4f')
+        stats_df.to_csv(output_path + "stats_files\\"+file_label+"mean_stats_"+var1+"_steps_bouts_by_cohort.csv", float_format='%.2f')
+        posthoc_df.to_csv(output_path + "stats_files\\"+file_label+"mean_posthoc_"+var1+"_steps_bouts_by_cohort.csv", float_format='%.4f')
 
-#if _30sec_bout_analysis:
+        #keep only unbouted and the bin list
+        paper_results_fig3(temp, var1, bout_list, output_path, file_label)
 
+if bout_cummulative_gini:
+    visit = '01'
+    all_bouts = []
+    subj_data = []
+    for j, subject in enumerate(selected['subject']):
 
+        steps = pd.read_csv(step_path + subject + '_' + visit + '_GAIT_STEPS.csv')
+        print('Steps file length:' + str(len(steps)))
+        bouts = pd.read_csv(bout_path + subject + '_' + visit + '_GAIT_BOUTS.csv')
+        print('gait bouts file length:' + str(len(bouts)))
 
+        # BOUTS **********************
+        bouts['date'] = pd.to_datetime(bouts['start_time']).dt.date
+        bouts['start_time'] = pd.to_datetime(bouts['start_time'])
+        bouts['end_time'] = pd.to_datetime(bouts['end_time'])
+        bouts['duration'] = (bouts['end_time'] - bouts['start_time']).dt.total_seconds()
 
+        # gini on all bout data for a person
 
-#if bout_by_stride_time:
+        # find the % accoutn for by 30 sec for each subject separateley
+        # proportion of values <= 30
+        prop_leq_30 = 100 * np.mean(bouts['duration'] <= 30)
+
+        # subj_x = np.sort(bouts["duration"].values)  # sort values
+        # subj_cdf = np.arange(1, len(subj_x) + 1) / len(subj_x)  # cumulative proportion (0..1)
+        # subj_cdf = subj_cdf * 100
+        # target = 0.97
+        # idx = np.searchsorted(subj_cdf, target)
+        # value = subj_x[idx]
+        subj_data.append(prop_leq_30)
+
+        # combine the pd dataframe each loop
+        all_bouts.append(bouts['duration'])
+
+    # plot
+    # find percentgae for all bouts
+    print(len(subj_data))
+    all = pd.concat(all_bouts, ignore_index=True).to_frame(name="duration")
+    # val = all["duration"]
+    # log_vals = np.log(val)
+    # max_val = all["duration"].max()
+    # min_val = all["duration"].min()
+
+    x = np.sort(all["duration"].values)  # sort values
+    cdf = np.arange(1, len(x) + 1) / len(x)  # cumulative proportion (0..1)
+    cdf = cdf * 100
+
+    target = 0.97
+    idx = np.searchsorted(cdf, target)
+    value = x[idx]
+    print(f"Value accounting for {target * 100:.0f}% of data:", value)
+
+    fig, axs = plt.subplots(1, 2, figsize=(9, 6),
+                            gridspec_kw={'width_ratios': [3, 1]})
+    axs[0].step(x, cdf, where="post", linewidth=4)  # step plot
+    axs[0].set_xlabel("Bout duration - seconds", fontsize=14)
+    axs[0].set_ylabel("Cumulative Proportion  %", fontsize=14)
+    axs[0].axvline(x=30, color='red', linestyle='--', linewidth=4)
+    axs[0].set_ylim(0, 100)  # full range
+    axs[0].set_xlim(0, 180)  # (min, max)
+    axs[0].tick_params(axis="x", labelsize=14)
+    axs[0].tick_params(axis="y", labelsize=14)
+
+    sns.boxplot(y=subj_data, color='lightblue', showcaps=True, showfliers=False,
+                ax=axs[1])  # hide outliers (swarm will show them)
+    # Overlay swarm plot
+    sns.stripplot(y=subj_data, color="black", size=4, jitter=True, ax=axs[1])
+    axs[1].set_ylim(bottom=80, top=100)
+    #plt.title('Steps / day comparing time window')
+    # axes[1].set_xlabel('Percent bouts <= 30 secs', fontsize=14)
+    axs[1].tick_params(axis="y", labelsize=14)
+
+    plt.tight_layout()
+    plt.subplots_adjust(top=0.88)
+    plt.show()
+
 
 
 

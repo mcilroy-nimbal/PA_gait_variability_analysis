@@ -92,14 +92,6 @@
       <option name="presentableId" value="Default" />
       <updated>1742520861178</updated>
     </task>
-    <task id="LOCAL-00025" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
-      <option name="closed" value="true" />
-      <created>1749527156016</created>
-      <option name="number" value="00025" />
-      <option name="presentableId" value="LOCAL-00025" />
-      <option name="project" value="LOCAL" />
-      <updated>1749527156016</updated>
-    </task>
     <task id="LOCAL-00026" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
       <option name="closed" value="true" />
       <created>1749577228280</created>
@@ -484,7 +476,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797305588173</updated>
     </task>
-    <option name="localTasksCounter" value="74" />
+    <task id="LOCAL-00074" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
+      <option name="closed" value="true" />
+      <created>1797346855721</created>
+      <option name="number" value="00074" />
+      <option name="presentableId" value="LOCAL-00074" />
+      <option name="project" value="LOCAL" />
+      <updated>1797346855721</updated>
+    </task>
+    <option name="localTasksCounter" value="75" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -607,12 +607,12 @@
         </line-breakpoint>
         <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
           <url>file://$PROJECT_DIR$/steps_gait_paper_final.py</url>
-          <line>503</line>
+          <line>581</line>
           <option name="timeStamp" value="692" />
         </line-breakpoint>
         <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
           <url>file://$PROJECT_DIR$/steps_gait_paper_final.py</url>
-          <line>474</line>
+          <line>552</line>
           <option name="timeStamp" value="703" />
         </line-breakpoint>
       </breakpoints>

@@ -291,24 +291,30 @@ def paper_results_fig2(summary, output_path, file_label):
 
     return
 
-def paper_results_fig3(summary, bout_list, output_path, file_label):
+def paper_results_fig3(temp, outcome, bout_list, output_path, file_label):
     ######################################################################################
     # Bout histogram - Total and percent steps - MEANS AND STD
     plot_labels = ['Unbouted', '<5', '5-10', '10-30', '30-60', '60-180', '180-600', '>600']
     cohort_names =["Community Dwelling", "AD/MCI", "CVD", "PD"]
     color_list = [ 'blue', 'orange', 'green', 'purple']
 
-    # unbouted_mean, 0-5c_mean, 5-10s_mean, 10-30s_mean, 30-60s_mean, 60-180s_mean, 180-600s_mean, >600s_mean
-    temp = pd.DataFrame(
-        {'Cohort': summary['COHORT'], 'Unbouted': summary['unbouted_mean'], '0-5s': summary['0-5s_mean'],
-         '5-10s': summary['5-10s_mean'],'10-30s': summary['10-30s_mean'], '30-60s': summary['30-60s_mean'],
-         '60-180s': summary['60-180s_mean'], '180-600s': summary['180-600s_mean'],'>600s': summary['>600s_mean']})
-
-    cohort_mean = temp.groupby('Cohort').mean(numeric_only=True)
-    cohort_std = temp.groupby('Cohort').std(numeric_only=True)
+    cohort_mean = temp.groupby('COHORT').mean(numeric_only=True)
+    cohort_std = temp.groupby('COHORT').std(numeric_only=True)
 
     fig, axs = plt.subplots(1, 4, figsize=(12, 4), sharey=True)
     axs = np.atleast_1d(axs)
+    if outcome == 'mean':
+        ylabel_text = 'Unilateral steps / day'
+        miny = 0
+        maxy = 2250
+    elif outcome == 'percent':
+        ylabel_text = '% Unilateral steps / day'
+        miny = 0
+        maxy = 50
+    else:
+        ylabel_text = 'Inter-day variability (CV)'
+        miny = 0
+        maxy = 300
 
     for idx, cohort in enumerate(cohort_names):
         means = cohort_mean.loc[cohort]
@@ -317,16 +323,111 @@ def paper_results_fig3(summary, bout_list, output_path, file_label):
         axs[idx].bar(means.index, means.values, yerr=[np.zeros(len(stds)), stds.values], capsize=5, color=color_list[idx], edgecolor='black')
         axs[idx].set_title(str(cohort))
         axs[idx].set_xlabel('Bout length (sec)', fontsize=12)
-        axs[idx].set_ylabel('Unilateral steps / day', fontsize=12)
+        axs[idx].set_ylabel(ylabel_text, fontsize=12)
         axs[idx].set_xticks(ticks=ticks, labels=plot_labels, fontsize=8)
         axs[idx].tick_params(axis='x', rotation=45)
-        axs[idx].set_ylim(bottom=0, top=2250)
+        axs[idx].set_ylim(bottom=miny, top=maxy)
 
     plt.tight_layout()
-    plt.savefig(output_path + file_label +"bouted_unbouted_steps_by_cohort_histogram", dpi=300, bbox_inches="tight")
+    plt.savefig(output_path + file_label +"bouted_unbouted_"+outcome+"_steps_by_cohort_histogram", dpi=300, bbox_inches="tight")
     plt.close()
 
 
+
+def all_bouts_histogram(study, root, nimbal_drive, paper_path, master_subj_list):
+
+    all_bouts = []
+
+    # check - but use this one - \prd\nimbalwear\OND09
+    if study == 'OND09':
+        path1 = root + '\\nimbalwear\\OND09\\analytics\\'
+    elif study == 'SA-PRO1':
+        path1 = root + '\\nimbalwear\\SA-PR01-022\\data\\'
+    else:
+        breakpoint()
+
+    # log_out_path = nimbal_drive + paper_path + 'Log_files\\'
+    summary_path = nimbal_drive + paper_path + 'Summary_data\\'
+    bout_path = 'gait\\bouts\\'
+    subj_data = []
+    for j, subject in enumerate(master_subj_list):
+        visit = '01'
+        print('Subject: ' + subject)
+        try:
+            bouts = pd.read_csv(path1 + bout_path + subject + '_' + visit + '_GAIT_BOUTS.csv')
+        except:
+            bouts = None
+            continue
+
+        # BOUTS **********************
+        bouts['date'] = pd.to_datetime(bouts['start_time']).dt.date
+        bouts['start_time'] = pd.to_datetime(bouts['start_time'])
+        bouts['end_time'] = pd.to_datetime(bouts['end_time'])
+        bouts['duration'] = (bouts['end_time'] - bouts['start_time']).dt.total_seconds()
+
+        #gini on all bout data for a person
+
+
+
+
+        #find the % accoutn for by 30 sec for each subject separateley
+        # proportion of values <= 30
+        prop_leq_30 = 100 * np.mean(bouts['duration'] <= 30)
+
+        #subj_x = np.sort(bouts["duration"].values)  # sort values
+        #subj_cdf = np.arange(1, len(subj_x) + 1) / len(subj_x)  # cumulative proportion (0..1)
+        #subj_cdf = subj_cdf * 100
+        #target = 0.97
+
+        #idx = np.searchsorted(subj_cdf, target)
+        #value = subj_x[idx]
+        subj_data.append(prop_leq_30)
+
+        #combine the pd dataframe each loop
+        all_bouts.append(bouts['duration'])
+
+    #plot
+    # find percentgae for all bouts
+    print(len(subj_data))
+    all = pd.concat(all_bouts, ignore_index=True).to_frame(name="duration")
+    #val = all["duration"]
+    #log_vals = np.log(val)
+    #max_val = all["duration"].max()
+    #min_val = all["duration"].min()
+
+    x = np.sort(all["duration"].values)  # sort values
+    cdf = np.arange(1, len(x) + 1) / len(x)  # cumulative proportion (0..1)
+    cdf = cdf*100
+
+    target = 0.97
+    idx = np.searchsorted(cdf, target)
+    value = x[idx]
+    print(f"Value accounting for {target * 100:.0f}% of data:", value)
+
+    fig, axes = plt.subplots(1,2, figsize=(9, 6),
+                            gridspec_kw={'width_ratios': [3, 1]})
+    axes[0].step(x, cdf, where="post", linewidth=4)  # step plot
+    axes[0].set_xlabel("Bout duration - seconds", fontsize=14)
+    axes[0].set_ylabel("Cumulative Proportion  %", fontsize=14)
+    axes[0].axvline(x=30, color='red', linestyle='--', linewidth=4)
+    axes[0].set_ylim(0, 100)  # full range
+    axes[0].set_xlim(0, 180)  # (min, max)
+    axes[0].tick_params(axis="x", labelsize=14)
+    axes[0].tick_params(axis="y", labelsize=14)
+
+    sns.boxplot(y=subj_data, color='lightblue', showcaps=True,showfliers=False, ax=axes[1])  # hide outliers (swarm will show them)
+    # Overlay swarm plot
+    sns.stripplot(y=subj_data, color="black", size=4, jitter=True, ax=axes[1])
+    axes[1].set_ylim(bottom=80, top=100)
+    # plt.title('Steps / day comparing time window')
+    #axes[1].set_xlabel('Percent bouts <= 30 secs', fontsize=14)
+    axes[1].tick_params(axis="y", labelsize=14)
+
+    plt.tight_layout()
+    plt.subplots_adjust(top=0.88)
+    plt.show()
+
+    return
 
 def all_bouts_histogram(study, root, nimbal_drive, paper_path, master_subj_list):
 
