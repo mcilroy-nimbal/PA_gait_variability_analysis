@@ -269,7 +269,7 @@ def calc_night_steps(df):
     night_df['period'] = 'night'
     return pd.concat([df, night_df], ignore_index=True)
 
-def paper_results_fig2(summary, output_path):
+def paper_results_fig2(summary, output_path, file_label):
     # plot 1 all subjects
     temp = pd.DataFrame(
         {'Total': summary['total_mean'], 'Bouted': summary['all_bouted_mean'], 'Unbouted': summary['unbouted_mean']})
@@ -286,12 +286,12 @@ def paper_results_fig2(summary, output_path):
     plt.xlabel('Analysis Window', fontsize=14)
     plt.ylabel('Average unilateral steps / day', fontsize=14)
     plt.tight_layout()
-    plt.savefig(output_path + "Figure_1_all_bouted_unbouted", dpi=300, bbox_inches="tight")
+    plt.savefig(output_path + file_label+"_all_bouted_unbouted_scatter", dpi=300, bbox_inches="tight")
     plt.close
 
     return
 
-def paper_results_fig3(summary, output_path):
+def paper_results_fig3(summary, bout_list, output_path, file_label):
     ######################################################################################
     # Bout histogram - Total and percent steps - MEANS AND STD
     plot_labels = ['Unbouted', '<5', '5-10', '10-30', '30-60', '60-180', '180-600', '>600']
@@ -300,13 +300,12 @@ def paper_results_fig3(summary, output_path):
 
     # unbouted_mean, 0-5c_mean, 5-10s_mean, 10-30s_mean, 30-60s_mean, 60-180s_mean, 180-600s_mean, >600s_mean
     temp = pd.DataFrame(
-        {'Cohort': summary['COHORT'], 'Unbouted': summary['unbouted_mean'], '0-5s': summary['0-5c_mean'],
+        {'Cohort': summary['COHORT'], 'Unbouted': summary['unbouted_mean'], '0-5s': summary['0-5s_mean'],
          '5-10s': summary['5-10s_mean'],'10-30s': summary['10-30s_mean'], '30-60s': summary['30-60s_mean'],
          '60-180s': summary['60-180s_mean'], '180-600s': summary['180-600s_mean'],'>600s': summary['>600s_mean']})
 
     cohort_mean = temp.groupby('Cohort').mean(numeric_only=True)
     cohort_std = temp.groupby('Cohort').std(numeric_only=True)
-    #cohort_list = cohort_mean.index.tolist()
 
     fig, axs = plt.subplots(1, 4, figsize=(12, 4), sharey=True)
     axs = np.atleast_1d(axs)
@@ -322,11 +321,11 @@ def paper_results_fig3(summary, output_path):
         axs[idx].set_xticks(ticks=ticks, labels=plot_labels, fontsize=8)
         axs[idx].tick_params(axis='x', rotation=45)
         axs[idx].set_ylim(bottom=0, top=2250)
-        #axs.tick_params(axis='both', labelsize=14)
+
     plt.tight_layout()
-    plt.savefig(output_path + "Figure_3_bouted_unbouted_by_cohort", dpi=300, bbox_inches="tight")
-    #plt.savefig(nimbal_drive + paper_path + "Figures_tables\\Figures\\Figure_" + group + "_bout_bins_histogram.png")
+    plt.savefig(output_path + file_label +"bouted_unbouted_steps_by_cohort_histogram", dpi=300, bbox_inches="tight")
     plt.close()
+
 
 
 def all_bouts_histogram(study, root, nimbal_drive, paper_path, master_subj_list):

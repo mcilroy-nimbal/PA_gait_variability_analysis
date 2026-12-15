@@ -92,14 +92,6 @@
       <option name="presentableId" value="Default" />
       <updated>1742520861178</updated>
     </task>
-    <task id="LOCAL-00024" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
-      <option name="closed" value="true" />
-      <created>1749525763875</created>
-      <option name="number" value="00024" />
-      <option name="presentableId" value="LOCAL-00024" />
-      <option name="project" value="LOCAL" />
-      <updated>1749525763875</updated>
-    </task>
     <task id="LOCAL-00025" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
       <option name="closed" value="true" />
       <created>1749527156016</created>
@@ -484,7 +476,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796760857462</updated>
     </task>
-    <option name="localTasksCounter" value="73" />
+    <task id="LOCAL-00073" summary="added patern paper analysis in this as well - so for gait pattern and vraibaility analysis">
+      <option name="closed" value="true" />
+      <created>1797305588173</created>
+      <option name="number" value="00073" />
+      <option name="presentableId" value="LOCAL-00073" />
+      <option name="project" value="LOCAL" />
+      <updated>1797305588173</updated>
+    </task>
+    <option name="localTasksCounter" value="74" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -607,18 +607,13 @@
         </line-breakpoint>
         <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
           <url>file://$PROJECT_DIR$/steps_gait_paper_final.py</url>
-          <line>491</line>
+          <line>503</line>
           <option name="timeStamp" value="692" />
         </line-breakpoint>
         <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
           <url>file://$PROJECT_DIR$/steps_gait_paper_final.py</url>
-          <line>462</line>
+          <line>474</line>
           <option name="timeStamp" value="703" />
-        </line-breakpoint>
-        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
-          <url>file://$PROJECT_DIR$/steps_final_functions.py</url>
-          <line>328</line>
-          <option name="timeStamp" value="705" />
         </line-breakpoint>
       </breakpoints>
       <default-breakpoints>

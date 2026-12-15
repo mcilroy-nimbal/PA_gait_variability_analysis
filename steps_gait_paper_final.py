@@ -176,7 +176,7 @@ if bouts_file_created:
     steps_summary_output = pd.read_csv(output_path + 'data_files\\steps_bouts_all.csv')
 else:
 
-    steps_summary_output = pd.DataFrame(columns=["subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"])
+    steps_summary_output = pd.DataFrame(columns=["subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5s","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"])
 
     for j, subject in enumerate(selected['subject']):
         visit = '01'
@@ -341,17 +341,6 @@ else:
 
 
 
-'''if stride_time_file_created:
-    # Read bouts file
-    print ('reading stride_time files')
-    #steps_summary_output = pd.read_csv(output_path + 'data_files\\steps_bouts_all.csv')
-else:
-'''
-
-
-
-
-
 #---------------------------------------------------------------------
 # part 1 - differences in period 24HR, 1010, wake
 # compare totals, bouted and unbouted (medians across subetss)
@@ -369,17 +358,20 @@ if mean_vs_median:
     df = steps_summary_output[steps_summary_output['period'] == "24hr"]
 
     fig = mean_vs_median(df, 'total', ['subject'], note = '24hr only')
-    fig.savefig( output_path+ "Figure_A1_mean_vs_median_total.png", dpi=300, bbox_inches="tight")
+    fig.savefig( output_path+ "Figure_S1_mean_vs_median_total.png", dpi=300, bbox_inches="tight")
     plt.close(fig)    # good practice if generating many figures
 
     fig = mean_vs_median(df, 'total_daily', ['subject'], note = '24hr only')
-    fig.savefig( output_path+ "Figure_A1_mean_vs_median_total_daily.png", dpi=300, bbox_inches="tight")
+    fig.savefig( output_path+ "Figure_S1_mean_vs_median_total_daily.png", dpi=300, bbox_inches="tight")
     plt.close(fig)    # good practice if generating many figures
 
 if period_analysis:
+
     #These stats are for the comparison of difference in COHORTS and PERIDOS on step totals
     # there is no graph for this section of the paper - Just table 2
     #also creates TABLE 2 - mdeain and stadna error for coll_hours, total daily, nighttime,  total - by cohort
+
+    file_label = 'A_period_analysis_'
 
     central = 'mean'    #use means here becasue inetersted in totals ratehr than express the central tendency??
     variance = 'sem'
@@ -391,15 +383,15 @@ if period_analysis:
     median2 = median[median['subject'] != 'SBH0003'].reset_index(drop=True)
 
     anova_df, stats_df, posthoc_df = _2wayanova(median2, f_within='period', f_between='COHORT',central=central, variance=variance, dep_var=['total_daily','total', 'wear_time'])
-    anova_df.to_csv(output_path+"stats_files\\median_anova_period_cohort.csv", float_format='%.4f')
-    stats_df.to_csv(output_path+"stats_files\\median_stats_period_cohort.csv", float_format='%.2f')
-    posthoc_df.to_csv(output_path+"stats_files\\median_posthoc_period_cohort.csv",float_format='%.4f')
+    anova_df.to_csv(output_path+"stats_files\\"+file_label+"median_anova_period_cohort.csv", float_format='%.4f')
+    stats_df.to_csv(output_path+"stats_files\\"+file_label+"median_stats_period_cohort.csv", float_format='%.2f')
+    posthoc_df.to_csv(output_path+"stats_files\\"+file_label+"median_posthoc_period_cohort.csv",float_format='%.4f')
 
     median2 = calc_night_steps(median2[['subject', 'COHORT', 'period', 'total']])
     anova_df, stats_df, posthoc_df = _2wayanova(median2, f_within='period', f_between='COHORT', central=central, variance=variance, dep_var=['total'])
-    anova_df.to_csv(output_path + "stats_files\\median_anova_period_night.csv", float_format='%.4f')
-    stats_df.to_csv(output_path + "stats_files\\median_stats_period_night.csv", float_format='%.2f')
-    posthoc_df.to_csv(output_path + "stats_files\\median_posthoc_period_night.csv", float_format='%.4f')
+    anova_df.to_csv(output_path + "stats_files\\"+file_label+"median_anova_period_night.csv", float_format='%.4f')
+    stats_df.to_csv(output_path + "stats_files\\"+file_label+"median_stats_period_night.csv", float_format='%.2f')
+    posthoc_df.to_csv(output_path + "stats_files\\"+file_label+"median_posthoc_period_night.csv", float_format='%.4f')
 
     #calcualte gand means for wear as percentage of full week - only use 24 hr period
     #number of secodns in 7 days - 604,800
@@ -410,7 +402,7 @@ if period_analysis:
     summary["wear_pct"] = 100 * summary["total_wear_time"] / 604800
     cohort_summary = (summary.groupby("COHORT").agg(N=("wear_pct", "count"), Mean=("wear_pct", "mean"), STD=("wear_pct", "std")).reset_index())
     cohort_summary["SEM"] = (cohort_summary["STD"] / np.sqrt(cohort_summary["N"]))
-    cohort_summary.to_csv(output_path+"data_files\\wear_percent_24hr_by_cohort.csv",float_format='%.4f')
+    cohort_summary.to_csv(output_path+"data_files\\"+file_label+"wear_percent_24hr_by_cohort.csv",float_format='%.4f')
 
 if bout_analysis:
     #this section analysis differences in volumes based on BIN length and COHORTS  - run this analysis for both MEAN and for COV
@@ -418,27 +410,47 @@ if bout_analysis:
     # Figure of voluem of steppign by bouts and for COHORTS  - has both totals and percentages
     #Figure of COV for the inter-day analysis
 
+    file_label ="B_bout_analysis_"
+
     df = steps_summary_output[steps_summary_output['period'] == "24hr"]
-    bout_list = ["0-5c", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
+    bout_list = ["0-5s", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
     df['all_bouted'] = df[bout_list].sum(axis=1)
-    var_list = ["total","unbouted", "all_bouted", "0-5c", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
+    var_list = ["total","unbouted", "all_bouted", "0-5s", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
     summary = (df.groupby("subject")[var_list].agg(["sum","mean", "std"]).reset_index())
     summary.columns = [f"{col[0]}_{col[1]}"for col in summary.columns]
 
     #plot figure0 - cummualtive distribution freqeuncy of bouts
     #nned to use old one? or rdo this from the bout data from each subject?
 
-    #plot Figure 1 of results (no stats needed here
-    paper_results_fig2(summary, output_path)
+    #plot Figure 2 of results (no stats needed here) - saccter plot of unbouted and boute and total - NO COHORT
+    paper_results_fig2(summary, output_path, file_label)
 
-    #Get CORT backinto the file
+
+    #Get COHORT backinto the file
     summary = summary.rename(columns={"subject_": "subject"})
-    summary = summary.merge(selected[["subject", "COHORT", "AGE"]],on="subject",how="left")
+    summary = summary.merge(selected[["subject", "COHORT"]],on="subject",how="left")
 
-    #plot Figure 2 - stats are required
+    temp = pd.DataFrame({
+        'subject': summary['subject'],
+        'COHORT': summary['COHORT'],
+        'Unbouted': summary['unbouted_mean'],
+        '0-5s': summary['0-5s_mean'],
+        '5-10s': summary['5-10s_mean'],
+        '10-30s': summary['10-30s_mean'],
+        '30-60s': summary['30-60s_mean'],
+        '60-180s': summary['60-180s_mean'],
+        '180-600s': summary['180-600s_mean'],
+        '>600s': summary['>600s_mean']})
+
+    long_df = temp.melt(id_vars=['subject', 'COHORT'], var_name='BoutLength', value_name='MeanValue')
+    anova_df, stats_df, posthoc_df = _2wayanova(long_df, f_within='BoutLength', f_between='COHORT', central="mean",
+                                               variance="std", dep_var=['MeanValue'])
+    anova_df.to_csv(output_path + "stats_files\\"+file_label+"mean_anova_steps_bouts_by_cohort.csv", float_format='%.4f')
+    stats_df.to_csv(output_path + "stats_files\\"+file_label+"mean_stats_steps_bouts_by_cohort.csv", float_format='%.2f')
+    posthoc_df.to_csv(output_path + "stats_files\\"+file_label+"mean_posthoc_steps_bouts_by_cohort.csv", float_format='%.4f')
+
     #keep only unbouted and the bin list
-
-    paper_results_fig3(summary, output_path)
+    paper_results_fig3(summary, bout_list, output_path, file_label)
 
 
 
