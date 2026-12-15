@@ -339,6 +339,19 @@ else:
     print('Saving output file')
     steps_summary_output.to_csv(output_path+ 'steps_bouts_all.csv', index=False)
 
+
+
+'''if stride_time_file_created:
+    # Read bouts file
+    print ('reading stride_time files')
+    #steps_summary_output = pd.read_csv(output_path + 'data_files\\steps_bouts_all.csv')
+else:
+'''
+
+
+
+
+
 #---------------------------------------------------------------------
 # part 1 - differences in period 24HR, 1010, wake
 # compare totals, bouted and unbouted (medians across subetss)
@@ -346,13 +359,13 @@ else:
 mean_vs_median = False
 period_analysis = False
 bout_analysis = True
+_30sec_bout_analysis = False
 
-central = 'median'
-variance = 'sem'
 
 if mean_vs_median:
     #compare median and mean for total
     # use 24 hrs only
+    #no data here is referred to in paper - just backgroudn and maybe suplementary
     df = steps_summary_output[steps_summary_output['period'] == "24hr"]
 
     fig = mean_vs_median(df, 'total', ['subject'], note = '24hr only')
@@ -364,8 +377,12 @@ if mean_vs_median:
     plt.close(fig)    # good practice if generating many figures
 
 if period_analysis:
-    #uses medians only
-    #also creates table 2 - mdeain and stadna error for coll_hours, total daily, nighttime,  total - by cohort
+    #These stats are for the comparison of difference in COHORTS and PERIDOS on step totals
+    # there is no graph for this section of the paper - Just table 2
+    #also creates TABLE 2 - mdeain and stadna error for coll_hours, total daily, nighttime,  total - by cohort
+
+    central = 'mean'    #use means here becasue inetersted in totals ratehr than express the central tendency??
+    variance = 'sem'
 
     median_df = (steps_summary_output.groupby(["subject", "period"])[["coll_hours", "total_daily", "total", "wear_time", "unbouted"]].median().reset_index())
     print(median_df.groupby('period').size())
@@ -396,6 +413,11 @@ if period_analysis:
     cohort_summary.to_csv(output_path+"data_files\\wear_percent_24hr_by_cohort.csv",float_format='%.4f')
 
 if bout_analysis:
+    #this section analysis differences in volumes based on BIN length and COHORTS  - run this analysis for both MEAN and for COV
+    #tehre are Figures that get creeated here
+    # Figure of voluem of steppign by bouts and for COHORTS  - has both totals and percentages
+    #Figure of COV for the inter-day analysis
+
     df = steps_summary_output[steps_summary_output['period'] == "24hr"]
     bout_list = ["0-5c", "5-10s", "10-30s","30-60s", "60-180s", "180-600s", ">600s"]
     df['all_bouted'] = df[bout_list].sum(axis=1)
@@ -420,6 +442,17 @@ if bout_analysis:
 
 
 
+#if _30sec_bout_analysis:
+
+
+
+
+
+#if bout_by_stride_time:
+
+
+
+#if regroup_lt30
     '''
     df["lt30s"] = df[["0-5c", "5-10s", "10-30s"]].sum(axis=1)
     df["ge30s"] = df[["30-60s", "60-180s", "180-600s", ">600s"]].sum(axis=1)
