@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 from scipy.stats import pearsonr, spearmanr
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import silhouette_score, davies_bouldin_score, calinski_harabasz_score
 from sklearn.decomposition import PCA
 import glob
 from pathlib import Path
@@ -476,7 +477,7 @@ def correlations (summary, cols):
 
     return corr_df
 
-def cluster_analysis(df,cols, output_path, file_label):
+def cluster_analysis(df,cols, ncluster, output_path, file_label):
 
     # Cluster analysis
     subset_cluster = df[cols]
@@ -484,28 +485,26 @@ def cluster_analysis(df,cols, output_path, file_label):
     # sum across subject days
     print('Run and plot cluster analysis....')
     cluster_data = subset_cluster
-    ncluster = 3
+    ncluster = ncluster
     data_out, labels = clustering(cluster_data, ncluster=ncluster)
 
     subject_clusters = pd.DataFrame({'SUBJECT': df['subject_'], 'GROUP': labels})
-    subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({0: '0'})
-    subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({1: '1'})
-    subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({2: '2'})
-    data_out['cluster'] = data_out['cluster'].replace({0: '0'})
-    data_out['cluster'] = data_out['cluster'].replace({1: '1'})
-    data_out['cluster'] = data_out['cluster'].replace({2: '2'})
+    hue = []
+    for idx in range(ncluster):
+        subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({idx: str(idx)})
+        data_out['cluster'] = data_out['cluster'].replace({idx: str(idx)})
+        hue.append(str(idx))
 
     x = np.arange(len(cols))
     plt.figure(figsize=(10, 6))
-    sns.lineplot(data=data_out, x='feature', y='value', hue='cluster', hue_order=['0', '1', '2'], palette='Set2',
-                 linewidth=5)
+    sns.lineplot(data=data_out, x='feature', y='value', hue='cluster', hue_order=hue, palette='Set2', linewidth=5)
     plt.xlabel('Bout durations', fontsize=18)
     plt.ylabel('Strides/day', fontsize=18)
     plt.xticks(ticks=x, labels=cols, fontsize=16)
     plt.yticks(fontsize=18)
     plt.title('Bout pattern clusters', fontsize=24)
     plt.legend(title='Cluster', title_fontsize=18, fontsize=18)
-    plt.savefig(output_path + file_label + "_cluster_all_subjects_steps_n3.png", dpi=300, bbox_inches="tight")
+    plt.savefig(output_path + file_label + "_cluster_all_subjects_steps_nclusters_"+str(ncluster)+".png", dpi=300, bbox_inches="tight")
     plt.close()
 
     #table1, table2 = get_demo_by_group(ncluster, demodata, subject_clusters)
@@ -514,15 +513,38 @@ def cluster_analysis(df,cols, output_path, file_label):
 
 def clustering (data, ncluster):
 
-    #Normalize
+    # Normalize
     scaler = StandardScaler()
     scaled_data = scaler.fit_transform(data)
 
-    #Cluster with KMeans
+    # Cluster with KMeans
     kmeans = KMeans(n_clusters=ncluster, random_state=42)
     labels = kmeans.fit_predict(scaled_data)
     data['cluster'] = kmeans.fit_predict(scaled_data)
 
-    #Melt the DataFrame into long-form
+    # Melt the DataFrame into long-form
     data_out = data.melt(id_vars='cluster', var_name='feature', value_name='value')
+
     return data_out, labels
+
+def cluster_check(data):
+    # Normalize
+    scaler = StandardScaler()
+    scaled_data = scaler.fit_transform(data)
+
+    results = []
+
+    for k in range(2, 11):
+        km = KMeans(n_clusters=k, random_state=42, n_init=10)
+        labels = km.fit_predict(scaled_data)
+        results.append({
+            'k': k,
+            'inertia': km.inertia_,
+            'silhouette': silhouette_score(scaled_data, labels),
+            'calinski_harabasz': calinski_harabasz_score(scaled_data, labels),
+            'davies_bouldin': davies_bouldin_score(scaled_data, labels)})
+
+    cluster_metrics = pd.DataFrame(results)
+    print(cluster_metrics)
+
+    return
