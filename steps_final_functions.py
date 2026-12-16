@@ -476,7 +476,8 @@ def correlations (summary, cols):
 
     return corr_df
 
-def cluster_analysis(df,cols):
+def cluster_analysis(df,cols, output_path, file_label):
+
     # Cluster analysis
     subset_cluster = df[cols]
 
@@ -486,7 +487,7 @@ def cluster_analysis(df,cols):
     ncluster = 3
     data_out, labels = clustering(cluster_data, ncluster=ncluster)
 
-    subject_clusters = pd.DataFrame({'SUBJECT': df['Subject'], 'GROUP': labels})
+    subject_clusters = pd.DataFrame({'SUBJECT': df['subject_'], 'GROUP': labels})
     subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({0: '0'})
     subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({1: '1'})
     subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({2: '2'})
@@ -504,12 +505,12 @@ def cluster_analysis(df,cols):
     plt.yticks(fontsize=18)
     plt.title('Bout pattern clusters', fontsize=24)
     plt.legend(title='Cluster', title_fontsize=18, fontsize=18)
-    plt.savefig(nimbal_drive + paper_path + "Figures_tables\\Figures\\Figure_ALL_clusters_n3.png")
+    plt.savefig(output_path + file_label + "_cluster_all_subjects_steps_n3.png", dpi=300, bbox_inches="tight")
     plt.close()
 
-    table1, table2 = get_demo_by_group(ncluster, demodata, subject_clusters)
-    table1.to_csv(nimbal_drive + paper_path + "Figures_tables\\Tables\\Table_Clusters_3_cont_demo.csv")
-    table2.to_csv(nimbal_drive + paper_path + "Figures_tables\\Tables\\Table_Clusters_3_cat_demo.csv")
+    #table1, table2 = get_demo_by_group(ncluster, demodata, subject_clusters)
+    #table1.to_csv(nimbal_drive + paper_path + "Figures_tables\\Tables\\Table_Clusters_3_cont_demo.csv")
+    #table2.to_csv(nimbal_drive + paper_path + "Figures_tables\\Tables\\Table_Clusters_3_cat_demo.csv")
 
 def clustering (data, ncluster):
 

@@ -33,7 +33,7 @@ from datetime import datetime, time
 from steps_final_functions import (read_demo_ondri_data, create_table, build_table, steps_in_bouts, _2wayanova,
                                    _1wayanova, mean_vs_median, calc_night_steps, paper_results_fig2, paper_results_fig3,
                                    paper_fig4_cumulative_bouts, gini_index, tabulate_by_cohort, correlations,
-                                   paper_results_fig5)
+                                   paper_results_fig5, cluster_analysis)
 from Gait_bout_basic_anal_graphs import (calc_basic_stride_bouts_stats, bouts_SML)
 import numpy as np
 import seaborn as sns
@@ -353,6 +353,7 @@ bout_analysis = False
 bout_cummulative_gini = False
 _30sec_bout_analysis = False
 bouts_SML = False
+cluster_SML = True
 stride_time = False
 
 if mean_vs_median:
@@ -560,15 +561,27 @@ if bouts_SML:
     corr_df = correlations(summary, cols)
     corr_df.to_csv(output_path + "stats_files\\" + file_label + "corr_matrix.csv", float_format='%.4f', index=False)
 
-
     #Cohort averages tabulated
     var_list = ["short_mean", "medium_mean", "long_mean", "short_pct_mean", "medium_pct_mean", "long_pct_mean"]
     sml_table = tabulate_by_cohort(summary, var_list)
     sml_table.to_csv(output_path + "stats_files\\" + file_label + "by_cohort.csv", float_format='%.4f')
 
 
+if cluster_SML:
+    file_label = "clustering_SML_"
 
-
+    sml_df = steps_summary_output[steps_summary_output['period'] == "24hr"]
+    sml_df["short"] = sml_df[["0-5s", "5-10s", "10-30s"]].sum(axis=1)
+    sml_df["medium"] = sml_df[["30-60s", "60-180s"]].sum(axis=1)
+    sml_df["long"] = sml_df[["180-600s", ">600s"]].sum(axis=1)
+    summary = (sml_df.groupby("subject")[
+                   ["unbouted", "short", "medium", "long"]].agg(["count", "mean", "std"]).reset_index())
+    summary.columns = [f"{col[0]}_{col[1]}" for col in summary.columns]
+    summary['Cohort'] = summary['subject_'].map(selected.set_index('subject')['COHORT'])
+    summary = summary.reset_index()
+    cols = ["unbouted_mean", "short_mean", "medium_mean", "long_mean"]
+    #Clusters SML
+    cluster_analysis(summary, cols, output_path, file_label)
 
 
 # Columns: "subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"]
