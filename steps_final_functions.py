@@ -333,193 +333,147 @@ def paper_results_fig3(temp, outcome, bout_list, output_path, file_label):
     plt.close()
 
 
-
-def all_bouts_histogram(study, root, nimbal_drive, paper_path, master_subj_list):
-
-    all_bouts = []
-
-    # check - but use this one - \prd\nimbalwear\OND09
-    if study == 'OND09':
-        path1 = root + '\\nimbalwear\\OND09\\analytics\\'
-    elif study == 'SA-PRO1':
-        path1 = root + '\\nimbalwear\\SA-PR01-022\\data\\'
-    else:
-        breakpoint()
-
-    # log_out_path = nimbal_drive + paper_path + 'Log_files\\'
-    summary_path = nimbal_drive + paper_path + 'Summary_data\\'
-    bout_path = 'gait\\bouts\\'
-    subj_data = []
-    for j, subject in enumerate(master_subj_list):
-        visit = '01'
-        print('Subject: ' + subject)
-        try:
-            bouts = pd.read_csv(path1 + bout_path + subject + '_' + visit + '_GAIT_BOUTS.csv')
-        except:
-            bouts = None
-            continue
-
-        # BOUTS **********************
-        bouts['date'] = pd.to_datetime(bouts['start_time']).dt.date
-        bouts['start_time'] = pd.to_datetime(bouts['start_time'])
-        bouts['end_time'] = pd.to_datetime(bouts['end_time'])
-        bouts['duration'] = (bouts['end_time'] - bouts['start_time']).dt.total_seconds()
-
-        #gini on all bout data for a person
-
-
-
-
-        #find the % accoutn for by 30 sec for each subject separateley
-        # proportion of values <= 30
-        prop_leq_30 = 100 * np.mean(bouts['duration'] <= 30)
-
-        #subj_x = np.sort(bouts["duration"].values)  # sort values
-        #subj_cdf = np.arange(1, len(subj_x) + 1) / len(subj_x)  # cumulative proportion (0..1)
-        #subj_cdf = subj_cdf * 100
-        #target = 0.97
-
-        #idx = np.searchsorted(subj_cdf, target)
-        #value = subj_x[idx]
-        subj_data.append(prop_leq_30)
-
-        #combine the pd dataframe each loop
-        all_bouts.append(bouts['duration'])
-
-    #plot
-    # find percentgae for all bouts
-    print(len(subj_data))
+def paper_fig4_cumulative_bouts(all_bouts, subj_data, output_path, file_label):
     all = pd.concat(all_bouts, ignore_index=True).to_frame(name="duration")
-    #val = all["duration"]
-    #log_vals = np.log(val)
-    #max_val = all["duration"].max()
-    #min_val = all["duration"].min()
 
     x = np.sort(all["duration"].values)  # sort values
     cdf = np.arange(1, len(x) + 1) / len(x)  # cumulative proportion (0..1)
-    cdf = cdf*100
+    cdf = cdf * 100
 
     target = 0.97
     idx = np.searchsorted(cdf, target)
     value = x[idx]
     print(f"Value accounting for {target * 100:.0f}% of data:", value)
 
-    fig, axes = plt.subplots(1,2, figsize=(9, 6),
+    fig, axs = plt.subplots(1, 2, figsize=(9, 6),
                             gridspec_kw={'width_ratios': [3, 1]})
-    axes[0].step(x, cdf, where="post", linewidth=4)  # step plot
-    axes[0].set_xlabel("Bout duration - seconds", fontsize=14)
-    axes[0].set_ylabel("Cumulative Proportion  %", fontsize=14)
-    axes[0].axvline(x=30, color='red', linestyle='--', linewidth=4)
-    axes[0].set_ylim(0, 100)  # full range
-    axes[0].set_xlim(0, 180)  # (min, max)
-    axes[0].tick_params(axis="x", labelsize=14)
-    axes[0].tick_params(axis="y", labelsize=14)
+    axs[0].step(x, cdf, where="post", linewidth=4)  # step plot
+    axs[0].set_xlabel("Bout duration - seconds", fontsize=14)
+    axs[0].set_ylabel("Cumulative Proportion  %", fontsize=14)
+    axs[0].axvline(x=30, color='red', linestyle='--', linewidth=4)
+    axs[0].set_ylim(0, 100)  # full range
+    axs[0].set_xlim(0, 180)  # (min, max)
+    axs[0].tick_params(axis="x", labelsize=14)
+    axs[0].tick_params(axis="y", labelsize=14)
 
-    sns.boxplot(y=subj_data, color='lightblue', showcaps=True,showfliers=False, ax=axes[1])  # hide outliers (swarm will show them)
+    sns.boxplot(y=subj_data, color='lightblue', showcaps=True, showfliers=False,
+                ax=axs[1])  # hide outliers (swarm will show them)
     # Overlay swarm plot
-    sns.stripplot(y=subj_data, color="black", size=4, jitter=True, ax=axes[1])
-    axes[1].set_ylim(bottom=80, top=100)
-    # plt.title('Steps / day comparing time window')
-    #axes[1].set_xlabel('Percent bouts <= 30 secs', fontsize=14)
-    axes[1].tick_params(axis="y", labelsize=14)
+    sns.stripplot(y=subj_data, color="black", size=4, jitter=True, ax=axs[1])
+    axs[1].set_ylim(bottom=80, top=100)
+    axs[1].set_title('% trials <= 30 s')
+    # axes[1].set_xlabel('Percent bouts <= 30 secs', fontsize=14)
+    axs[1].tick_params(axis="y", labelsize=14)
 
     plt.tight_layout()
     plt.subplots_adjust(top=0.88)
-    plt.show()
+    plt.savefig(output_path + file_label + "cumulative_bouts_30secs", dpi=300, bbox_inches="tight")
+    plt.close()
 
-    return
+def paper_results_fig5(temp, outcome, var_list, output_path, file_label):
 
-def all_bouts_histogram(study, root, nimbal_drive, paper_path, master_subj_list):
+    ######################################################################################
+    # Bout histogram - Total and percent steps - MEANS AND STD
+    plot_labels = ['Unbouted', 'Short', 'Medium', 'Long']
+    cohort_names =["Community Dwelling", "AD/MCI", "CVD", "PD"]
+    color_list = [ 'blue', 'orange', 'green', 'purple']
 
-    all_bouts = []
+    cohort_mean = temp.groupby('Cohort').mean(numeric_only=True)
+    cohort_std = temp.groupby('Cohort').std(numeric_only=True)
 
-    # check - but use this one - \prd\nimbalwear\OND09
-    if study == 'OND09':
-        path1 = root + '\\nimbalwear\\OND09\\analytics\\'
-    elif study == 'SA-PRO1':
-        path1 = root + '\\nimbalwear\\SA-PR01-022\\data\\'
+
+    if outcome == 'mean':
+        ylabel_text = 'Unilateral steps / day'
+        miny = 0
+        maxy = 5000
+    elif outcome == 'percent':
+        ylabel_text = '% Unilateral steps / day'
+        miny = 0
+        maxy = 75
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ticks = np.arange(len(plot_labels))
+
+    for idx, cohort in enumerate(cohort_names):
+        means = cohort_mean.loc[cohort]
+        stds = cohort_std.loc[cohort]
+        ticks = list(range(len(plot_labels)))
+        '''ax.errorbar(means.values, yerr=stds.values, fmt='-o',
+            color=color_list[idx],  # colored lines/markers
+            ecolor='black',  # black SD bars
+            elinewidth=0.8,  # thin error bars
+            capsize=3,
+            linewidth=1.0,  # thinner lines
+            markersize=4,
+            label=cohort)'''
+
+        ax.plot(ticks,means.values, markersize=4, linewidth=3.0,
+                    color=color_list[idx],  # colored lines/markers
+                    label=cohort)
+
+        ax.set_xlabel('Bout length category', fontsize=12)
+        ax.set_ylabel(ylabel_text, fontsize=12)
+        ax.set_xticks(ticks)
+        ax.set_xticklabels(plot_labels)
+        ax.set_ylim(bottom=miny, top=maxy)
+
+        ax.legend(title='Cohort')
+        ax.grid(axis='y', alpha=0.3)
+        plt.tight_layout()
+
+    plt.savefig(output_path + file_label +"bouted_unbouted_"+outcome+"_steps_by_cohort_line", dpi=300, bbox_inches="tight")
+    plt.close()
+
+
+
+def gini_index(bouts):
+    # gini on all bout data for a person
+    xmin = None
+    if xmin == None:
+        fit = powerlaw.Fit(bouts['duration'])
     else:
-        breakpoint()
+        fit = powerlaw.Fit(bouts['duration'], xmin=xmin)
 
-    # log_out_path = nimbal_drive + paper_path + 'Log_files\\'
-    summary_path = nimbal_drive + paper_path + 'Summary_data\\'
-    bout_path = 'gait\\bouts\\'
-    subj_data = []
-    for j, subject in enumerate(master_subj_list):
-        visit = '01'
-        print('Subject: ' + subject)
-        try:
-            bouts = pd.read_csv(path1 + bout_path + subject + '_' + visit + '_GAIT_BOUTS.csv')
-        except:
-            bouts = None
-            continue
+    # gini
+    data = np.sort(bouts['duration'])  # Sort values
+    n = len(data)
+    cumulative = np.cumsum(data)
+    gini = (2 * np.sum((np.arange(1, n + 1) * data)) / (n * np.sum(data))) - (n + 1) / n
+    alpha = fit.power_law.alpha
+    xmin = fit.power_law.xmin
+    sigma = fit.power_law.sigma
+    # likeli = fit.power_law.loglikelihoods
+    return (n, fit, alpha, gini, xmin, sigma)
 
-        # BOUTS **********************
-        bouts['date'] = pd.to_datetime(bouts['start_time']).dt.date
-        bouts['start_time'] = pd.to_datetime(bouts['start_time'])
-        bouts['end_time'] = pd.to_datetime(bouts['end_time'])
-        bouts['duration'] = (bouts['end_time'] - bouts['start_time']).dt.total_seconds()
+def tabulate_by_cohort(data, vars):
+    summary_rows = []
+    for var in vars:
+        stats = (data.groupby('Cohort')[var].agg(['count', 'mean', 'std']).reset_index())
+        stats['Variable'] = var
+        summary_rows.append(stats)
 
-        #gini on all bout data for a person
+    summary_table = pd.concat(summary_rows, ignore_index=True)
+    summary_table = summary_table[['Variable', 'Cohort', 'count', 'mean', 'std']]
+    summary_table = summary_table.round(3)
 
+    return summary_table
 
+def correlations (summary, cols):
+    corrs = []
+    for i, c1 in enumerate(cols):
+        for c2 in cols[i+1:]:
+            tmp = summary[[c1, c2]].dropna()
+            stats = pg.corr(tmp[c1], tmp[c2])
+            stats['var1'] = c1
+            stats['var2'] = c2
+            corrs.append(stats)
 
+    corr_df = pd.concat(corrs, ignore_index=True)
+    # Reorder columns
+    corr_df = corr_df[['var1', 'var2', 'n', 'r', 'CI95%', 'p-val', 'BF10', 'power']]
+    # Round numeric columns
+    corr_df = corr_df.round({'r': 4,'p-val': 4,'BF10': 3,'power': 3})
 
-        #find the % accoutn for by 30 sec for each subject separateley
-        # proportion of values <= 30
-        prop_leq_30 = 100 * np.mean(bouts['duration'] <= 30)
-
-        #subj_x = np.sort(bouts["duration"].values)  # sort values
-        #subj_cdf = np.arange(1, len(subj_x) + 1) / len(subj_x)  # cumulative proportion (0..1)
-        #subj_cdf = subj_cdf * 100
-        #target = 0.97
-
-        #idx = np.searchsorted(subj_cdf, target)
-        #value = subj_x[idx]
-        subj_data.append(prop_leq_30)
-
-        #combine the pd dataframe each loop
-        all_bouts.append(bouts['duration'])
-
-    #plot
-    # find percentgae for all bouts
-    print(len(subj_data))
-    all = pd.concat(all_bouts, ignore_index=True).to_frame(name="duration")
-    #val = all["duration"]
-    #log_vals = np.log(val)
-    #max_val = all["duration"].max()
-    #min_val = all["duration"].min()
-
-    x = np.sort(all["duration"].values)  # sort values
-    cdf = np.arange(1, len(x) + 1) / len(x)  # cumulative proportion (0..1)
-    cdf = cdf*100
-
-    target = 0.97
-    idx = np.searchsorted(cdf, target)
-    value = x[idx]
-    print(f"Value accounting for {target * 100:.0f}% of data:", value)
-
-    fig, axes = plt.subplots(1,2, figsize=(9, 6),
-                            gridspec_kw={'width_ratios': [3, 1]})
-    axes[0].step(x, cdf, where="post", linewidth=4)  # step plot
-    axes[0].set_xlabel("Bout duration - seconds", fontsize=14)
-    axes[0].set_ylabel("Cumulative Proportion  %", fontsize=14)
-    axes[0].axvline(x=30, color='red', linestyle='--', linewidth=4)
-    axes[0].set_ylim(0, 100)  # full range
-    axes[0].set_xlim(0, 180)  # (min, max)
-    axes[0].tick_params(axis="x", labelsize=14)
-    axes[0].tick_params(axis="y", labelsize=14)
-
-    sns.boxplot(y=subj_data, color='lightblue', showcaps=True,showfliers=False, ax=axes[1])  # hide outliers (swarm will show them)
-    # Overlay swarm plot
-    sns.stripplot(y=subj_data, color="black", size=4, jitter=True, ax=axes[1])
-    axes[1].set_ylim(bottom=80, top=100)
-    # plt.title('Steps / day comparing time window')
-    #axes[1].set_xlabel('Percent bouts <= 30 secs', fontsize=14)
-    axes[1].tick_params(axis="y", labelsize=14)
-
-    plt.tight_layout()
-    plt.subplots_adjust(top=0.88)
-    plt.show()
-
-    return
+    return corr_df
+    # Save
+    corr_df.to_csv('correlation_results.csv', index=False)

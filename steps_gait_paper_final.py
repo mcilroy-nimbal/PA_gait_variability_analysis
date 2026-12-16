@@ -31,7 +31,9 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 from datetime import datetime, time
 from steps_final_functions import (read_demo_ondri_data, create_table, build_table, steps_in_bouts, _2wayanova,
-                                   _1wayanova, mean_vs_median, calc_night_steps, paper_results_fig2, paper_results_fig3)
+                                   _1wayanova, mean_vs_median, calc_night_steps, paper_results_fig2, paper_results_fig3,
+                                   paper_fig4_cumulative_bouts, gini_index, tabulate_by_cohort, correlations,
+                                   paper_results_fig5)
 from Gait_bout_basic_anal_graphs import (calc_basic_stride_bouts_stats, bouts_SML)
 import numpy as np
 import seaborn as sns
@@ -348,9 +350,10 @@ else:
 mean_vs_median = False
 period_analysis = False
 bout_analysis = False
-bout_cummulative_gini = True
+bout_cummulative_gini = False
 _30sec_bout_analysis = False
-
+bouts_SML = False
+stride_time = False
 
 if mean_vs_median:
     #compare median and mean for total
@@ -464,11 +467,15 @@ if bout_analysis:
         paper_results_fig3(temp, var1, bout_list, output_path, file_label)
 
 if bout_cummulative_gini:
+    file_label = "Bout_gini_cumulative_"
     visit = '01'
     all_bouts = []
     subj_data = []
+    gini_plus_df = pd.DataFrame(columns=['Subject','Cohort','30sec_prob', 'n_gini', 'alpha', 'gini', 'xmin', 'sigma'])
+
     for j, subject in enumerate(selected['subject']):
 
+        cohort = selected.loc[selected['subject'] == subject, 'COHORT'].iloc[0]
         steps = pd.read_csv(step_path + subject + '_' + visit + '_GAIT_STEPS.csv')
         print('Steps file length:' + str(len(steps)))
         bouts = pd.read_csv(bout_path + subject + '_' + visit + '_GAIT_BOUTS.csv')
@@ -481,97 +488,86 @@ if bout_cummulative_gini:
         bouts['duration'] = (bouts['end_time'] - bouts['start_time']).dt.total_seconds()
 
         # gini on all bout data for a person
+        n, fit, alpha, gini, xmin, sigma = gini_index(bouts)
+
 
         # find the % accoutn for by 30 sec for each subject separateley
         # proportion of values <= 30
         prop_leq_30 = 100 * np.mean(bouts['duration'] <= 30)
 
-        # subj_x = np.sort(bouts["duration"].values)  # sort values
-        # subj_cdf = np.arange(1, len(subj_x) + 1) / len(subj_x)  # cumulative proportion (0..1)
-        # subj_cdf = subj_cdf * 100
-        # target = 0.97
-        # idx = np.searchsorted(subj_cdf, target)
-        # value = subj_x[idx]
-        subj_data.append(prop_leq_30)
+        #create data frame that contains sumamry measures of bouts by person and cohort
+        #select [subject,COHORT] prop_leq_30, gini,
+        new_row = [subject, cohort, prop_leq_30, n, alpha, gini, xmin, sigma]
+        gini_plus_df.loc[len(gini_plus_df)] = new_row
 
-        # combine the pd dataframe each loop
+        # combine the pd dataframe each loop for plotting
+        subj_data.append(prop_leq_30)
         all_bouts.append(bouts['duration'])
 
-    # plot
-    # find percentgae for all bouts
-    print(len(subj_data))
-    all = pd.concat(all_bouts, ignore_index=True).to_frame(name="duration")
-    # val = all["duration"]
-    # log_vals = np.log(val)
-    # max_val = all["duration"].max()
-    # min_val = all["duration"].min()
+    paper_fig4_cumulative_bouts(all_bouts, subj_data, output_path, file_label)
 
-    x = np.sort(all["duration"].values)  # sort values
-    cdf = np.arange(1, len(x) + 1) / len(x)  # cumulative proportion (0..1)
-    cdf = cdf * 100
+    var_list = ['30sec_prob', 'n_gini', 'alpha', 'gini', 'xmin', 'sigma']
+    gini_table = tabulate_by_cohort(gini_plus_df, var_list)
+    gini_table.to_csv(output_path + "stats_files\\" + file_label + "by_cohort.csv", float_format='%.4f')
 
-    target = 0.97
-    idx = np.searchsorted(cdf, target)
-    value = x[idx]
-    print(f"Value accounting for {target * 100:.0f}% of data:", value)
+if bouts_SML:
 
-    fig, axs = plt.subplots(1, 2, figsize=(9, 6),
-                            gridspec_kw={'width_ratios': [3, 1]})
-    axs[0].step(x, cdf, where="post", linewidth=4)  # step plot
-    axs[0].set_xlabel("Bout duration - seconds", fontsize=14)
-    axs[0].set_ylabel("Cumulative Proportion  %", fontsize=14)
-    axs[0].axvline(x=30, color='red', linestyle='--', linewidth=4)
-    axs[0].set_ylim(0, 100)  # full range
-    axs[0].set_xlim(0, 180)  # (min, max)
-    axs[0].tick_params(axis="x", labelsize=14)
-    axs[0].tick_params(axis="y", labelsize=14)
+    file_label = "bouts_SML_"
 
-    sns.boxplot(y=subj_data, color='lightblue', showcaps=True, showfliers=False,
-                ax=axs[1])  # hide outliers (swarm will show them)
-    # Overlay swarm plot
-    sns.stripplot(y=subj_data, color="black", size=4, jitter=True, ax=axs[1])
-    axs[1].set_ylim(bottom=80, top=100)
-    #plt.title('Steps / day comparing time window')
-    # axes[1].set_xlabel('Percent bouts <= 30 secs', fontsize=14)
-    axs[1].tick_params(axis="y", labelsize=14)
+    sml_df = steps_summary_output[steps_summary_output['period'] == "24hr"]
+    sml_df["short"] = sml_df[["0-5s", "5-10s", "10-30s"]].sum(axis=1)
+    sml_df["medium"] = sml_df[["30-60s", "60-180s"]].sum(axis=1)
+    sml_df["long"] = sml_df[["180-600s", ">600s"]].sum(axis=1)
+    sml_df["short_pct"] = 100 * sml_df["short"]/sml_df["total"]
+    sml_df["medium_pct"] = 100 * sml_df["medium"] / sml_df["total"]
+    sml_df["long_pct"] = 100 * sml_df["long"] / sml_df["total"]
+    sml_df["unbouted_pct"] = 100 * sml_df["unbouted"] / sml_df["total"]
 
-    plt.tight_layout()
-    plt.subplots_adjust(top=0.88)
-    plt.show()
-
-
-
-
-#if regroup_lt30
-    '''
-    df["lt30s"] = df[["0-5c", "5-10s", "10-30s"]].sum(axis=1)
-    df["ge30s"] = df[["30-60s", "60-180s", "180-600s", ">600s"]].sum(axis=1)
-    summary = (df.groupby("subject")[["lt30s", "ge30s"]].agg(["sum", "mean", "std"]))
+    summary = (sml_df.groupby("subject")[["unbouted", "short", "medium", "long", "unbouted_pct", "short_pct", "medium_pct", "long_pct"]].agg(["count", "mean", "std"]).reset_index())
     summary.columns = [f"{col[0]}_{col[1]}" for col in summary.columns]
+    summary['Cohort'] = summary['subject_'].map(selected.set_index('subject')['COHORT'])
     summary = summary.reset_index()
-    '''
-    fig, axs = plt.subplots(1,2,figsize=(12, 6))
-    axs[0].scatter(summary["lt30s_mean"],summary["lt30s_sum"],label="<30s",s=50)
-    axs[0].scatter(summary["ge30s_mean"],summary["ge30s_sum"],label="≥30s",s=50)
-    axs[0].set_xlabel("Mean Across Days")
-    axs[0].set_ylabel("Sum Across Days")
-    axs[0].set_title("Subject-Level Mean vs Median")
-    axs[0].legend()
 
-    axs[1].scatter(summary["lt30s_median"], summary["lt30s_sum"], label="<30s", s=50)
-    axs[1].scatter(summary["ge30s_median"], summary["ge30s_sum"], label="≥30s", s=50)
-    axs[1].set_xlabel("Median Across Days")
-    axs[1].set_ylabel("Sum Across Days")
-    axs[1].set_title("Subject-Level Mean vs Median")
-    axs[1].legend()
+    #plot the cohort as line graph and standard deviation
+    bout_list = ["unbouted", "short", "medium", "long"]
+    var_list = ['mean', 'percent']
+    for idx, var1 in enumerate(var_list):
+        if var1 == 'mean':
+            temp = pd.DataFrame({'subject': summary['subject_'], 'Cohort': summary['Cohort']})
+            for var in bout_list:
+                temp[f'{var}'] = summary[f'{var}_mean']
+        elif var1 == 'percent':
+            temp = pd.DataFrame({'subject': summary['subject_'], 'Cohort': summary['Cohort']})
+            for var in bout_list:
+                temp[f'{var}'] = summary[f'{var}_pct_mean']
 
-    plt.tight_layout()
-    plt.show()
-    fig.savefig(output_path + "Mean_median_sum_bouts.png", dpi=300, bbox_inches="tight")
-    plt.close(fig)
+        long_df = temp.melt(id_vars=['subject', 'Cohort'], var_name='BoutLength', value_name='MeanValue')
+        anova_df, stats_df, posthoc_df = _2wayanova(long_df, f_within='BoutLength', f_between='Cohort', central="mean",
+                                                variance="std", dep_var=['MeanValue'])
+        anova_df.to_csv(output_path + "stats_files\\" + file_label + "mean_anova_" + var1 + "_steps_bouts_by_cohort.csv",
+                    float_format='%.4f')
+        stats_df.to_csv(output_path + "stats_files\\" + file_label + "mean_stats_" + var1 + "_steps_bouts_by_cohort.csv",
+                    float_format='%.2f')
+        posthoc_df.to_csv(output_path + "stats_files\\" + file_label + "mean_posthoc_" + var1 + "_steps_bouts_by_cohort.csv",
+                    float_format='%.4f')
+
+        # keep only unbouted and the SML
+        paper_results_fig5(temp, var1, bout_list, output_path, file_label)
+
+    #subject level averages (across days)
+    #correlations matrix
+    # Select the variables of interest
+    cols = ["unbouted_mean", "short_mean", "medium_mean", "long_mean"]
+    corr_df = correlations(summary, cols)
+    corr_df.to_csv(output_path + "stats_files\\" + file_label + "corr_matrix.csv", float_format='%.4f', index=False)
 
 
-    #total steps within each bout during the week that belong to each bout bin (versus medians or means?)
+    #Cohort averages tabulated
+    var_list = ["short_mean", "medium_mean", "long_mean", "short_pct_mean", "medium_pct_mean", "long_pct_mean"]
+    sml_table = tabulate_by_cohort(summary, var_list)
+    sml_table.to_csv(output_path + "stats_files\\" + file_label + "by_cohort.csv", float_format='%.4f')
+
+
 
 
 
