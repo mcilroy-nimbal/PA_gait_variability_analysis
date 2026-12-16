@@ -475,5 +475,53 @@ def correlations (summary, cols):
     corr_df = corr_df.round({'r': 4,'p-val': 4,'BF10': 3,'power': 3})
 
     return corr_df
-    # Save
-    corr_df.to_csv('correlation_results.csv', index=False)
+
+def cluster_analysis(df,cols):
+    # Cluster analysis
+    subset_cluster = df[cols]
+
+    # sum across subject days
+    print('Run and plot cluster analysis....')
+    cluster_data = subset_cluster
+    ncluster = 3
+    data_out, labels = clustering(cluster_data, ncluster=ncluster)
+
+    subject_clusters = pd.DataFrame({'SUBJECT': df['Subject'], 'GROUP': labels})
+    subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({0: '0'})
+    subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({1: '1'})
+    subject_clusters['GROUP'] = subject_clusters['GROUP'].replace({2: '2'})
+    data_out['cluster'] = data_out['cluster'].replace({0: '0'})
+    data_out['cluster'] = data_out['cluster'].replace({1: '1'})
+    data_out['cluster'] = data_out['cluster'].replace({2: '2'})
+
+    x = np.arange(len(cols))
+    plt.figure(figsize=(10, 6))
+    sns.lineplot(data=data_out, x='feature', y='value', hue='cluster', hue_order=['0', '1', '2'], palette='Set2',
+                 linewidth=5)
+    plt.xlabel('Bout durations', fontsize=18)
+    plt.ylabel('Strides/day', fontsize=18)
+    plt.xticks(ticks=x, labels=cols, fontsize=16)
+    plt.yticks(fontsize=18)
+    plt.title('Bout pattern clusters', fontsize=24)
+    plt.legend(title='Cluster', title_fontsize=18, fontsize=18)
+    plt.savefig(nimbal_drive + paper_path + "Figures_tables\\Figures\\Figure_ALL_clusters_n3.png")
+    plt.close()
+
+    table1, table2 = get_demo_by_group(ncluster, demodata, subject_clusters)
+    table1.to_csv(nimbal_drive + paper_path + "Figures_tables\\Tables\\Table_Clusters_3_cont_demo.csv")
+    table2.to_csv(nimbal_drive + paper_path + "Figures_tables\\Tables\\Table_Clusters_3_cat_demo.csv")
+
+def clustering (data, ncluster):
+
+    #Normalize
+    scaler = StandardScaler()
+    scaled_data = scaler.fit_transform(data)
+
+    #Cluster with KMeans
+    kmeans = KMeans(n_clusters=ncluster, random_state=42)
+    labels = kmeans.fit_predict(scaled_data)
+    data['cluster'] = kmeans.fit_predict(scaled_data)
+
+    #Melt the DataFrame into long-form
+    data_out = data.melt(id_vars='cluster', var_name='feature', value_name='value')
+    return data_out, labels

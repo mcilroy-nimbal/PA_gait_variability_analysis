@@ -490,7 +490,6 @@ if bout_cummulative_gini:
         # gini on all bout data for a person
         n, fit, alpha, gini, xmin, sigma = gini_index(bouts)
 
-
         # find the % accoutn for by 30 sec for each subject separateley
         # proportion of values <= 30
         prop_leq_30 = 100 * np.mean(bouts['duration'] <= 30)
