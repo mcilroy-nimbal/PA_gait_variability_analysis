@@ -582,9 +582,9 @@ if cluster_SML:
     cols = ["unbouted_mean", "short_mean", "medium_mean", "long_mean"]
     #Clusters SML
     ncluster = 3
-    cluster_analysis(summary, cols, ncluster, output_path, file_label)
+    cluster_analysis(summary, cols, ncluster, output_path, file_label, selected)
     ncluster = 6
-    cluster_analysis(summary, cols, ncluster, output_path, file_label)
+    cluster_analysis(summary, cols, ncluster, output_path, file_label, selected)
 
 
 # Columns: "subject", "period", "coll_hours", "day", "day_of_week", "wear_time", "total_daily", "total", "unbouted", "0-5c","5-10s", "10-30s", "30-60s", "60-180s", "180-600s", ">600s"]

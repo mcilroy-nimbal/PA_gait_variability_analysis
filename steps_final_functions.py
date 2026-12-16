@@ -477,7 +477,7 @@ def correlations (summary, cols):
 
     return corr_df
 
-def cluster_analysis(df,cols, ncluster, output_path, file_label):
+def cluster_analysis(df,cols, ncluster, output_path, file_label, selected):
 
     # Cluster analysis
     subset_cluster = df[cols]
@@ -507,9 +507,9 @@ def cluster_analysis(df,cols, ncluster, output_path, file_label):
     plt.savefig(output_path + file_label + "_cluster_all_subjects_steps_nclusters_"+str(ncluster)+".png", dpi=300, bbox_inches="tight")
     plt.close()
 
-    #table1, table2 = get_demo_by_group(ncluster, demodata, subject_clusters)
-    #table1.to_csv(nimbal_drive + paper_path + "Figures_tables\\Tables\\Table_Clusters_3_cont_demo.csv")
-    #table2.to_csv(nimbal_drive + paper_path + "Figures_tables\\Tables\\Table_Clusters_3_cat_demo.csv")
+    table1, table2 = get_demo_by_group(ncluster, selected, subject_clusters)
+    table1.to_csv(output_path + "Table_"+file_label + "_subjects_by_clusters_n"+str(ncluster)+"_cont.csv")
+    table2.to_csv(output_path + "Table_" + file_label + "_subjects_by_clusters_n" + str(ncluster) + "_cat.csv")
 
 def clustering (data, ncluster):
 
@@ -548,3 +548,73 @@ def cluster_check(data):
     print(cluster_metrics)
 
     return
+
+def create_table(data, cont_vars, categ_vars):
+    # ---- Continuous variables: mean ± std ----
+    cont_summary = (data[cont_vars].agg(['count', 'mean', 'std']).round(4))
+    cont_summary = cont_summary.T.reset_index()
+    cont_summary.columns = ['variable', 'count', 'mean', 'std']
+    def categ_pert_table(df, categorical_cols):
+        all_tables = []
+
+        for col in categorical_cols:
+            value_counts = df[col].value_counts(dropna=False)
+            percentages = df[col].value_counts(normalize=True, dropna=False).mul(100).round(1)
+            summary_pct = pd.DataFrame({'variable': col,'category': value_counts.index,'count': value_counts.values,
+                                        'percent': percentages.values})
+            all_tables.append(summary_pct)
+        # Combine all summaries
+        pct = pd.concat(all_tables, ignore_index=False)
+        # Optional: rearrange columns
+        return pct
+
+    # ---- Categorical variables: %
+    categ_summary = categ_pert_table(data, categ_vars)
+
+    return categ_summary, cont_summary
+
+def get_demo_by_group (nclusters, demodata, subject_clusters):
+    #for ONDRI data
+    subject_clusters = subject_clusters.rename(columns={'GROUP': 'CLUSTER'})
+
+    #add column to subejct clusters from demodata
+    # 1 - only keep subject ids that match subj_cluster ids
+    #rename subejct_clusters subject column to SUBJECT to match
+    subject_clusters.rename(columns={'SUBJECT': 'subject'}, inplace=True)
+    merged = subject_clusters.merge(demodata[['subject', 'COHORT', 'AGE', 'SEX', 'EMPLOY_STATUS', 'MRTL_STATUS']], on='subject', how='left')
+
+    ct = pd.crosstab(merged['CLUSTER'], merged['COHORT'])
+    pct = pd.crosstab(merged['CLUSTER'], merged['COHORT'], normalize='columns')
+    result = ct.astype(str) + " (" + (pct * 100).round(1).astype(str) + "%)"
+    print (result)
+
+    merged['MRTL_STATUS'] = merged['MRTL_STATUS'].apply(
+        lambda x: 'Married/DP' if x == 'Married' or x == 'Domestic Partnership' else 'Other')
+    merged['EMPLOY_STATUS'] = merged['EMPLOY_STATUS'].apply(lambda x: 'Working' if x == 'Working now' else 'Other')
+
+    group_counts = merged.groupby('CLUSTER')['COHORT'].value_counts().unstack()
+    print(group_counts)
+    sex_counts = merged.groupby('CLUSTER')['SEX'].value_counts().unstack()
+    print(sex_counts)
+    work_counts = merged.groupby('CLUSTER')['EMPLOY_STATUS'].value_counts().unstack()
+    print(work_counts)
+    cohort_counts = merged.groupby('CLUSTER')['COHORT'].value_counts().unstack()
+    print(cohort_counts)
+
+    # Table 1
+    cont_vars = ['AGE']
+    categ_vars = ['SEX', 'COHORT', 'EMPLOY_STATUS']
+
+    categ_table = pd.DataFrame()
+    cont_table = pd.DataFrame()
+    for i in range(nclusters):
+            cluster = merged[merged['CLUSTER'] == i]
+            print('Cluster ' + str(i) + ' - n: ' + str(len(cluster)))
+
+            categ, cont = create_table(cluster, cont_vars, categ_vars)
+
+            categ_table = pd.concat([categ_table, categ], ignore_index=True)
+            cont_table = pd.concat([cont_table, cont], ignore_index=True)
+            print('pause')
+
+    return categ_table, cont_table
